@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>외줄타기 — 덜그럭 스틱맨 밸런스 게임</title>
+    <meta
+      name="description"
+      content="부채 하나로 버티는 아찔한 한 걸음! 좌우 터치로 덜그럭거리는 스틱맨의 균형을 잡고 최대한 멀리 걸어가 보세요."
+    />
+    <meta property="og:title" content="외줄타기 — 덜그럭 스틱맨 밸런스 게임" />
+    <meta
+      property="og:description"
+      content="부채 하나로 버티는 아찔한 한 걸음! 덜그럭거리는 스틱맨으로 어디까지 갈 수 있을까?"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#3a322b" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="외줄타기 게임 화면"></canvas>
+
+      <!-- 상단 사운드 토글 -->
+      <button
+        id="mute-btn"
+        class="icon-btn"
+        type="button"
+        aria-label="사운드 켜기/끄기"
+        title="사운드 켜기/끄기"
+      >
+        <span id="mute-icon">🔊</span>
+      </button>
+
+      <!-- READY 오버레이 -->
+      <div id="ready-overlay" class="overlay-layer">
+        <div class="title-block">
+          <div class="title-badge">HIGHLINE BALANCE</div>
+          <h1 class="game-title">외줄타기</h1>
+          <p class="game-subtitle">부채 하나로 버티는 아찔한 한 걸음</p>
+          <div id="ready-best" class="best-pill hidden">BEST 0.0m</div>
+        </div>
+
+        <div class="touch-guide" aria-hidden="true">
+          <div class="guide-half guide-left">
+            <span class="guide-arrow">◀</span>
+            <span class="guide-label">왼쪽 균형</span>
+            <span class="guide-key">A / ←</span>
+          </div>
+          <div class="guide-divider"></div>
+          <div class="guide-half guide-right">
+            <span class="guide-arrow">▶</span>
+            <span class="guide-label">오른쪽 균형</span>
+            <span class="guide-key">D / →</span>
+          </div>
+        </div>
+        <div class="start-hint">좌 · 우 아무 곳이나 터치하면 바로 출발!</div>
+      </div>
+
+      <!-- PLAYING HUD -->
+      <div id="playing-hud" class="hud-layer hidden">
+        <div class="hud-top">
+          <div id="hud-new-best" class="new-best-badge hidden">NEW BEST!</div>
+          <div id="hud-distance" class="hud-distance">0.0m</div>
+          <div class="hud-subrow">
+            <span id="hud-steps">0걸음</span>
+            <span class="hud-dot">·</span>
+            <span id="hud-best">BEST 0.0m</span>
+          </div>
+          <div id="hud-zone" class="hud-zone">출발선</div>
+          <div id="hud-wind" class="hud-wind hidden">
+            <span id="hud-wind-icon">🍃</span>
+            <span id="hud-wind-label">산바람</span>
+            <span id="hud-wind-arrow">──▶</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GAME OVER 모달 -->
+      <div id="gameover-overlay" class="modal-backdrop hidden">
+        <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
+          <div class="snapshot-frame">
+            <img id="result-snapshot" alt="추락 순간 스냅샷" />
+            <div class="snapshot-tag" id="result-snapshot-tag">앗, 덜그럭!</div>
+            <div class="snapshot-new-best hidden" id="result-new-best">NEW BEST!</div>
+          </div>
+
+          <div class="result-stats">
+            <div class="result-distance-row">
+              <span id="result-distance" class="result-distance">0.0m</span>
+              <span id="result-steps" class="result-steps">0걸음</span>
+            </div>
+            <div id="result-title" class="result-rank-title">출발선 다이빙 선수</div>
+            <p id="result-comment" class="result-comment">
+              첫 발 떼자마자 절벽 바람과 하나가 되었습니다.
+            </p>
+            <div id="result-best-line" class="result-best-line">최고 기록 0.0m</div>
+          </div>
+
+          <div class="result-actions">
+            <button id="retry-btn" class="btn btn-primary" type="button">
+              <span>다시 걷기</span>
+              <span class="btn-shortcut">Space</span>
+            </button>
+            <div class="share-row">
+              <button id="share-x-btn" class="btn btn-x" type="button">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                </svg>
+                <span>X에 기록 공유</span>
+              </button>
+              <button id="copy-card-btn" class="btn btn-secondary" type="button">
+                <span>📸 결과 카드 복사</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 토스트 메시지 -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
