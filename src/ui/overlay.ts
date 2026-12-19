@@ -45,6 +45,7 @@ export class GameOverlay {
   private toastTimer: number | null = null;
   private readyHideTimer: number | null = null;
   private milestoneTimer: number | null = null;
+  private zonePopTimer: number | null = null;
 
   constructor(private readonly callbacks: OverlayCallbacks) {
     this.muteBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -112,7 +113,7 @@ export class GameOverlay {
     this.hudDistance.textContent = '0.0m';
     this.hudSteps.textContent = '0걸음';
     this.hudBest.textContent = `BEST ${bestM.toFixed(1)}m`;
-    this.hudZone.textContent = '출발선 · 팽팽한 줄';
+    this.hudZone.textContent = '흙절벽 협곡';
     this.hudWind.classList.add('hidden');
 
     if (!this.readyOverlay.classList.contains('hidden')) {
@@ -148,7 +149,14 @@ export class GameOverlay {
         this.hudWind.classList.add('gust-active');
         this.hudWindLabel.textContent = '강한 돌풍!';
       } else {
-        this.hudWindLabel.textContent = '산바람';
+        const biomeWind: Record<string, string> = {
+          CITY: '빌딩풍',
+          OCEAN: '바닷바람',
+          LAVA: '화산 열풍',
+          CROCODILE: '늪지 바람',
+          SPACE: '태양풍',
+        };
+        this.hudWindLabel.textContent = biomeWind[balance.difficulty.biomeId] ?? '산바람';
       }
     }
   }
@@ -159,6 +167,14 @@ export class GameOverlay {
     this.milestoneTimer = window.setTimeout(() => {
       this.hudDistance.classList.remove('milestone-pop');
     }, 340);
+  }
+
+  public pulseZone(): void {
+    this.hudZone.classList.add('zone-pop');
+    if (this.zonePopTimer !== null) window.clearTimeout(this.zonePopTimer);
+    this.zonePopTimer = window.setTimeout(() => {
+      this.hudZone.classList.remove('zone-pop');
+    }, 520);
   }
 
   public showGameOver(result: RunResult, snapshotCanvas: HTMLCanvasElement | null): void {

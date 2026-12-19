@@ -2,8 +2,12 @@ import { SKELETON } from '../config';
 import type { FanTrailSample, StickmanPose, StickmanRig, Vec2 } from '../physics/stickman';
 
 export class StickmanRenderer {
-  public draw(ctx: CanvasRenderingContext2D, rig: StickmanRig): void {
+  private rimHaloColor = 'rgba(255, 246, 226, 0.36)';
+
+  public draw(ctx: CanvasRenderingContext2D, rig: StickmanRig, darkBackdropBoost = 0): void {
     const p = rig.pose;
+    const haloAlpha = 0.36 + Math.max(0, Math.min(1, darkBackdropBoost)) * 0.46;
+    this.rimHaloColor = `rgba(255, 248, 232, ${haloAlpha.toFixed(2)})`;
 
     ctx.save();
     ctx.globalAlpha = p.fallAlpha;
@@ -92,9 +96,9 @@ export class StickmanRenderer {
     width: number,
     color: string,
   ): void {
-    // Crisp warm outline halo so black stickman pops clearly against darker cliff crevices
-    ctx.strokeStyle = 'rgba(255, 246, 226, 0.34)';
-    ctx.lineWidth = width + 2.6;
+    // Crisp warm outline halo so black stickman pops clearly even in Lava / Space biomes
+    ctx.strokeStyle = this.rimHaloColor;
+    ctx.lineWidth = width + 2.8;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -167,8 +171,8 @@ export class StickmanRenderer {
 
     // Head circle with crisp hanji/chalk rim highlight
     ctx.fillStyle = '#181512';
-    ctx.strokeStyle = 'rgba(255, 246, 226, 0.48)';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = this.rimHaloColor;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();

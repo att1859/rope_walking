@@ -1,4 +1,4 @@
-import { getRankInfo, WORLD } from '../config';
+import { getBiomeForDistance, getRankInfo, WORLD } from '../config';
 
 export interface RunResult {
   distanceM: number;
@@ -218,15 +218,16 @@ export async function copyOrSaveShareCard(
 
 export function buildShareText(result: RunResult): string {
   const rank = getRankInfo(result.distanceM);
+  const biome = getBiomeForDistance(result.distanceM);
   const slots = 10;
   const pos = Math.min(slots - 1, Math.floor((Math.min(result.distanceM, 100) / 100) * slots));
   const bar = '━'.repeat(pos) + '🏃‍♂️💨' + '━'.repeat(Math.max(0, slots - 1 - pos));
 
   const lines = [
     `🪭 외줄타기 기록: ${result.distanceM.toFixed(1)}m (${result.steps}걸음)`,
-    `칭호: [${rank.title}]`,
+    `도달: ${biome.label} · [${rank.title}]`,
     bar,
-    '덜그럭거리는 스틱맨으로 어디까지 갈 수 있을까?',
+    '흙절벽에서 우주까지, 덜그럭 스틱맨으로 어디까지 갈 수 있을까?',
     '#외줄타기',
   ];
   return lines.join('\n');

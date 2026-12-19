@@ -30,11 +30,18 @@ export const BALANCE = {
   FALL_ANGLE_RAD: 1.15, // ~66 deg
   DANGER_ANGLE_RAD: 0.68, // ~39 deg
   CREAK_ANGLE_RAD: 0.78, // ~45 deg
-  BASE_GRAVITY: 2.55,
-  ANGULAR_DAMPING: 0.88,
-  TAP_IMPULSE: 0.54,
-  TAP_COOLDOWN_S: 0.095,
-  HOLD_TORQUE: 4.9,
+  BASE_GRAVITY: 2.65,
+  ANGULAR_DAMPING: 0.86,
+  TAP_IMPULSE: 0.48,
+  TAP_COOLDOWN_S: 0.06,
+  HOLD_TORQUE: 4.75,
+  // Tap-driven walking energy parameters
+  TAP_WALK_BOOST_ALT: 0.46, // Alternating L <-> R taps give strong forward stride
+  TAP_WALK_BOOST_SAME: 0.30, // Rapid same-side taps still push forward
+  WALK_ENERGY_MAX: 2.15,
+  WALK_DECAY_BASE: 0.74,
+  WALK_DECAY_LINEAR: 0.56,
+  WALK_STEP_SPEED_MULT: 1.92,
   ROPE_MAX_X: 48,
   ROPE_K_Y: 165,
   ROPE_C_Y: 11.5,
@@ -44,14 +51,40 @@ export const BALANCE = {
   RESTART_GUARD_MS: 260,
 } as const;
 
+export type BiomeId = 'DIRT' | 'CITY' | 'OCEAN' | 'LAVA' | 'CROCODILE' | 'SPACE';
+
+export interface BiomeThreshold {
+  id: BiomeId;
+  startM: number;
+  label: string;
+}
+
+export const BIOME_STAGES: readonly BiomeThreshold[] = [
+  { id: 'DIRT', startM: 0, label: '흙절벽 협곡' },
+  { id: 'CITY', startM: 15, label: '아찔한 빌딩숲' },
+  { id: 'OCEAN', startM: 30, label: '망망대해 바다' },
+  { id: 'LAVA', startM: 50, label: '용암 흐르는 계곡' },
+  { id: 'CROCODILE', startM: 70, label: '악어 떼 늪지대' },
+  { id: 'SPACE', startM: 95, label: '은하수 우주 외줄' },
+] as const;
+
+export function getBiomeForDistance(distanceM: number): BiomeThreshold {
+  for (let i = BIOME_STAGES.length - 1; i >= 0; i--) {
+    if (distanceM >= BIOME_STAGES[i].startM) {
+      return BIOME_STAGES[i];
+    }
+  }
+  return BIOME_STAGES[0];
+}
+
 export interface DifficultyProfile {
   zoneName: string;
+  biomeId: BiomeId;
   gravityMult: number;
   ropeK: number;
   ropeC: number;
   ropeLoad: number;
   ropeFeedback: number;
-  baseStepRate: number;
   stepKick: number;
   windBase: number;
   gustEnabled: boolean;
@@ -67,17 +100,18 @@ function lerp(a: number, b: number, t: number): number {
 export function getDifficulty(distanceM: number): DifficultyProfile {
   const d = Math.max(0, distanceM);
 
-  if (d < 10) {
-    const t = d / 10;
+  // Stage 1: 0 ~ 15m (흙절벽 협곡)
+  if (d < 15) {
+    const t = d / 15;
     return {
-      zoneName: '출발선 · 팽팽한 줄',
-      gravityMult: lerp(0.95, 1.08, t),
-      ropeK: lerp(95, 72, t),
-      ropeC: lerp(8.5, 6.8, t),
-      ropeLoad: lerp(140, 220, t),
-      ropeFeedback: lerp(0.0012, 0.0022, t),
-      baseStepRate: lerp(1.55, 1.72, t),
-      stepKick: lerp(0.12, 0.17, t),
+      zoneName: '흙절벽 협곡',
+      biomeId: 'DIRT',
+      gravityMult: lerp(0.98, 1.12, t),
+      ropeK: lerp(92, 68, t),
+      ropeC: lerp(8.2, 6.4, t),
+      ropeLoad: lerp(155, 240, t),
+      ropeFeedback: lerp(0.0014, 0.0024, t),
+      stepKick: lerp(0.14, 0.19, t),
       windBase: 0,
       gustEnabled: false,
       crossGust: false,
@@ -85,74 +119,97 @@ export function getDifficulty(distanceM: number): DifficultyProfile {
     };
   }
 
-  if (d < 25) {
-    const t = (d - 10) / 15;
+  // Stage 2: 15 ~ 30m (빌딩숲)
+  if (d < 30) {
+    const t = (d - 15) / 15;
     return {
-      zoneName: '슬랙라인 탄성 구간',
-      gravityMult: lerp(1.08, 1.24, t),
-      ropeK: lerp(72, 48, t),
-      ropeC: lerp(6.8, 4.8, t),
-      ropeLoad: lerp(220, 340, t),
-      ropeFeedback: lerp(0.0022, 0.0038, t),
-      baseStepRate: lerp(1.72, 1.88, t),
-      stepKick: lerp(0.17, 0.23, t),
-      windBase: 0,
+      zoneName: '아찔한 빌딩숲',
+      biomeId: 'CITY',
+      gravityMult: lerp(1.12, 1.26, t),
+      ropeK: lerp(68, 48, t),
+      ropeC: lerp(6.4, 4.7, t),
+      ropeLoad: lerp(240, 345, t),
+      ropeFeedback: lerp(0.0024, 0.0038, t),
+      stepKick: lerp(0.19, 0.24, t),
+      windBase: lerp(0.18, 0.42, t), // Building draft wind!
       gustEnabled: false,
       crossGust: false,
       tremorStrength: 0,
     };
   }
 
+  // Stage 3: 30 ~ 50m (바다)
   if (d < 50) {
-    const t = (d - 25) / 25;
+    const t = (d - 30) / 20;
     return {
-      zoneName: '협곡 산바람 구간',
-      gravityMult: lerp(1.24, 1.4, t),
+      zoneName: '망망대해 바다',
+      biomeId: 'OCEAN',
+      gravityMult: lerp(1.26, 1.4, t),
       ropeK: lerp(48, 38, t),
-      ropeC: lerp(4.8, 3.8, t),
-      ropeLoad: lerp(340, 420, t),
+      ropeC: lerp(4.7, 3.8, t),
+      ropeLoad: lerp(345, 425, t),
       ropeFeedback: lerp(0.0038, 0.0046, t),
-      baseStepRate: lerp(1.88, 2.02, t),
-      stepKick: lerp(0.23, 0.27, t),
-      windBase: lerp(0.32, 0.72, t),
+      stepKick: lerp(0.24, 0.28, t),
+      windBase: lerp(0.42, 0.74, t), // Sea breeze
       gustEnabled: false,
       crossGust: false,
       tremorStrength: 0,
     };
   }
 
-  if (d < 80) {
-    const t = (d - 50) / 30;
+  // Stage 4: 50 ~ 70m (용암 계곡)
+  if (d < 70) {
+    const t = (d - 50) / 20;
     return {
-      zoneName: '돌풍 주의보',
-      gravityMult: lerp(1.4, 1.58, t),
-      ropeK: lerp(38, 32, t),
-      ropeC: lerp(3.8, 3.2, t),
-      ropeLoad: lerp(420, 490, t),
-      ropeFeedback: lerp(0.0046, 0.0054, t),
-      baseStepRate: lerp(2.02, 2.18, t),
-      stepKick: lerp(0.27, 0.31, t),
-      windBase: lerp(0.72, 0.9, t),
-      gustEnabled: true,
+      zoneName: '용암 흐르는 계곡',
+      biomeId: 'LAVA',
+      gravityMult: lerp(1.4, 1.54, t),
+      ropeK: lerp(38, 33, t),
+      ropeC: lerp(3.8, 3.3, t),
+      ropeLoad: lerp(425, 485, t),
+      ropeFeedback: lerp(0.0046, 0.0053, t),
+      stepKick: lerp(0.28, 0.31, t),
+      windBase: lerp(0.74, 0.88, t),
+      gustEnabled: true, // Hot thermal gusts!
       crossGust: false,
-      tremorStrength: lerp(0, 12, t),
+      tremorStrength: lerp(6, 16, t),
     };
   }
 
-  const t = Math.min(1, (d - 80) / 60);
+  // Stage 5: 70 ~ 95m (악어숲)
+  if (d < 95) {
+    const t = (d - 70) / 25;
+    return {
+      zoneName: '악어 떼 늪지대',
+      biomeId: 'CROCODILE',
+      gravityMult: lerp(1.54, 1.7, t),
+      ropeK: lerp(33, 29, t),
+      ropeC: lerp(3.3, 2.9, t),
+      ropeLoad: lerp(485, 535, t),
+      ropeFeedback: lerp(0.0053, 0.0058, t),
+      stepKick: lerp(0.31, 0.34, t),
+      windBase: lerp(0.88, 1.04, t),
+      gustEnabled: true,
+      crossGust: true,
+      tremorStrength: lerp(16, 24, t),
+    };
+  }
+
+  // Stage 6: 95m+ (우주)
+  const t = Math.min(1, (d - 95) / 60);
   return {
-    zoneName: '전설의 어름사니 구간',
-    gravityMult: lerp(1.58, 1.84, t),
-    ropeK: lerp(32, 27, t),
-    ropeC: lerp(3.2, 2.7, t),
-    ropeLoad: lerp(490, 560, t),
-    ropeFeedback: lerp(0.0054, 0.0062, t),
-    baseStepRate: lerp(2.18, 2.38, t),
-    stepKick: lerp(0.31, 0.36, t),
-    windBase: lerp(0.9, 1.15, t),
+    zoneName: '은하수 우주 외줄',
+    biomeId: 'SPACE',
+    gravityMult: lerp(1.7, 1.92, t),
+    ropeK: lerp(29, 25, t),
+    ropeC: lerp(2.9, 2.5, t),
+    ropeLoad: lerp(535, 580, t),
+    ropeFeedback: lerp(0.0058, 0.0064, t),
+    stepKick: lerp(0.34, 0.38, t),
+    windBase: lerp(1.04, 1.22, t), // Solar wind!
     gustEnabled: true,
     crossGust: true,
-    tremorStrength: lerp(14, 30, t),
+    tremorStrength: lerp(24, 34, t),
   };
 }
 
@@ -166,48 +223,48 @@ export function getRankInfo(distanceM: number): RankInfo {
   if (distanceM < 2.0) {
     return {
       title: '출발선 다이빙 선수',
-      comment: '첫 발 떼자마자 절벽 바람과 하나가 되었습니다.',
+      comment: '첫 발 떼자마자 흙절벽 바람과 하나가 되었습니다.',
       tag: '출발하자마자 덜그럭!',
     };
   }
-  if (distanceM < 8.0) {
+  if (distanceM < 15.0) {
     return {
-      title: '놀이터 평균대 연습생',
-      comment: '부채는 폼으로 들고 계신 건가요?',
-      tag: '부채질이 조금 늦었어요!',
+      title: '흙절벽 연습생',
+      comment: '부채를 더 힘차게 털어 빌딩숲까지 가보세요!',
+      tag: '흙먼지 속으로 덜그럭!',
     };
   }
-  if (distanceM < 20.0) {
+  if (distanceM < 30.0) {
     return {
-      title: '동네 약수터 줄꾼',
-      comment: '팔꿈치와 무릎이 제법 덜그럭거리기 시작합니다!',
-      tag: '아슬아슬 균형 붕괴!',
+      title: '빌딩숲 옥상 줄꾼',
+      comment: '마천루 사이 칼바람을 뚫고 걸었습니다!',
+      tag: '빌딩 사이로 추락!',
     };
   }
-  if (distanceM < 40.0) {
+  if (distanceM < 50.0) {
     return {
-      title: '장터 마당놀이 에이스',
-      comment: '구경꾼들이 박수를 치기 시작했습니다.',
-      tag: '마당놀이 명장면!',
+      title: '바다 위 파도타기꾼',
+      comment: '망망대해 바닷바람도 부채질로 버텨냈습니다.',
+      tag: '시원하게 입수!',
     };
   }
   if (distanceM < 70.0) {
     return {
-      title: '바람을 타는 인간 오뚝이',
-      comment: '넘어질 듯 말 듯 절대 안 넘어가는 묘기!',
-      tag: '산바람에 덜그럭!',
+      title: '용암 협곡 불사조',
+      comment: '펄펄 끓는 용암 위에서도 관절이 멈추지 않네요!',
+      tag: '앗 뜨거! 덜그럭!',
     };
   }
-  if (distanceM < 100.0) {
+  if (distanceM < 95.0) {
     return {
-      title: '구름 위의 외줄 도사',
-      comment: '산바람도 부채질 한 번으로 제압했습니다.',
-      tag: '도사님도 깜짝!',
+      title: '악어숲 간 큰 곡예사',
+      comment: '배고픈 악어 떼 위를 부채 하나로 건넜습니다!',
+      tag: '악어 밥 될 뻔!',
     };
   }
   return {
-    title: '국보급 전설의 어름사니',
-    comment: '중력을 거스른 외줄의 신!',
-    tag: '전설의 명예로운 추락!',
+    title: '우주 정복 전설의 어름사니',
+    comment: '지구 중력을 넘어 은하수 외줄까지 도달했습니다!',
+    tag: '우주 미아 덜그럭!',
   };
 }

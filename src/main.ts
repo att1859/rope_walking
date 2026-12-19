@@ -200,6 +200,11 @@ class RopeWalkingGame {
         this.overlay.pulseMilestone();
       }
 
+      if (events.biomeChanged) {
+        this.sound.playMilestone();
+        this.overlay.pulseZone();
+      }
+
       if (this.balance.distanceM > this.bestM && this.balance.distanceM >= 1.0) {
         this.runAchievedNewBest = true;
       }
@@ -264,7 +269,11 @@ class RopeWalkingGame {
     // Z-Order: Upper rope (behind) -> Lower rope (under feet) -> Stickman (standing on top of rope with internal front/back leg Z-sort)
     this.ropeRenderer.drawUpperRope(ctx, this.balance);
     this.ropeRenderer.drawLowerRope(ctx, this.balance);
-    this.stickmanRenderer.draw(ctx, this.rig);
+    const darkBackdropBoost =
+      this.background.getBiomeWeight(this.balance.distanceM, 'LAVA') * 0.65 +
+      this.background.getBiomeWeight(this.balance.distanceM, 'CROCODILE') * 0.55 +
+      this.background.getBiomeWeight(this.balance.distanceM, 'SPACE') * 1.0;
+    this.stickmanRenderer.draw(ctx, this.rig, darkBackdropBoost);
 
     ctx.restore();
 
