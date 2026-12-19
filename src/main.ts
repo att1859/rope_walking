@@ -145,11 +145,8 @@ class RopeWalkingGame {
     this.runAchievedNewBest = false;
     this.state = 'PLAYING';
 
-    // Immediate lively first step kickoff
-    const startDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-    this.balance.applyTapImpulse(startDir, true);
-    this.rig.onInputTap(startDir);
-    this.sound.playFanSnap(true);
+    // Start poised at 0.0m — player immediately feels that their own taps drive every step!
+    this.balance.omega = (Math.random() < 0.5 ? -1 : 1) * 0.16;
     this.overlay.showPlaying(this.bestM);
   }
 

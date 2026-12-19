@@ -368,20 +368,15 @@ export class StickmanRig {
     isPlaying: boolean,
     dangerRatio: number,
   ): void {
-    const phi = isPlaying ? balance.stepPhase : 0;
+    const activelyStepping = isPlaying && balance.isStepping;
+    const phi = activelyStepping ? balance.stepPhase : 0;
 
-    // Step Surge & Camera Glide scale pulse (1.00 -> 1.046 as front foot steps forward)
+    // Step Surge & Camera Glide scale pulse (1.00 -> 1.048 as the tapped step swings forward!)
     let surge = 0;
-    if (isPlaying) {
-      if (phi >= 0.65) {
-        const t = (phi - 0.65) / 0.35;
-        surge = Math.sin(t * Math.PI * 0.5);
-      } else {
-        const t = phi / 0.65;
-        surge = Math.cos(t * Math.PI * 0.5);
-      }
+    if (activelyStepping) {
+      surge = Math.sin(phi * Math.PI);
     }
-    const scale = 1 + surge * 0.046;
+    const scale = 1 + surge * 0.048;
 
     const contactX = WORLD.CX + balance.ropeX;
     const contactY = WORLD.ROPE_BASE_Y + balance.ropeY;
@@ -449,17 +444,17 @@ export class StickmanRig {
     const stepYHalf = SKELETON.STEP_Z_Y_OFFSET * 0.5 * scale;
     const stanceSide = balance.stanceFoot;
 
-    // Stance foot moves from front (+stepYHalf) to back (-stepYHalf) as body walks forward
-    const stanceDepth = isPlaying ? -1 + phi * 2 : 0; // -1 = front, +1 = back
+    // Stance foot starts in front (-1 -> +stepYHalf) and shifts back (+1 -> -stepYHalf) during the step
+    const stanceDepth = activelyStepping ? -1 + phi * 2 : -1;
     const stanceFootPos: Vec2 = {
       x: contactX + stanceSide * 2.2,
       y: contactY - stanceDepth * stepYHalf,
     };
 
-    // Swing foot lifts from back (+1) and steps forward to front (-1)
+    // Swing foot starts behind (+1 -> -stepYHalf) and steps forward to front (-1 -> +stepYHalf)
     const swingSide: -1 | 1 = stanceSide === -1 ? 1 : -1;
-    const swingDepth = isPlaying ? 1 - phi * 2 : 0.65;
-    const liftArc = isPlaying ? Math.sin(phi * Math.PI) : 0;
+    const swingDepth = activelyStepping ? 1 - phi * 2 : 1;
+    const liftArc = activelyStepping ? Math.sin(phi * Math.PI) : 0;
 
     // Solve stance leg with 2-link IK + clanky knee wobble
     const stanceHip = stanceSide === -1 ? hipL : hipR;
@@ -472,15 +467,15 @@ export class StickmanRig {
       this.kneeWobble.angle,
     );
 
-    // Solve swing leg: knee lifts upward (foreshortened!), shin dangles clankily beneath it
+    // Solve swing leg: rests cleanly on the rope when paused, lifts seamlessly on each tapped step
     const swingHip = swingSide === -1 ? hipL : hipR;
     let swingKnee: Vec2;
     let swingFootPos: Vec2;
 
-    if (!isPlaying) {
+    if (!activelyStepping) {
       swingFootPos = {
         x: contactX + swingSide * 2.5,
-        y: contactY - stepYHalf * 0.85,
+        y: contactY - swingDepth * stepYHalf,
       };
       swingKnee = this.solveTwoLinkKnee(
         swingHip,
@@ -488,30 +483,41 @@ export class StickmanRig {
         SKELETON.THIGH * scale,
         SKELETON.SHIN * scale,
         swingSide,
-        this.kneeWobble.angle * 0.6,
+        this.kneeWobble.angle * 0.65,
       );
     } else {
-      // Landing target slightly ahead on the rope (closer to camera = +stepYHalf)
-      const landTargetX = contactX + swingSide * 2.5 + Math.sin(theta) * 6;
-      const landTargetY = contactY - swingDepth * stepYHalf;
+      // Exact rope-anchored interpolation from start (back) to landing (front)
+      const ropeFootX = contactX + swingSide * 2.5 + Math.sin(theta) * 5 * liftArc;
+      const ropeFootY = contactY - swingDepth * stepYHalf;
 
-      // Knee lifts forward toward the camera (foreshortening shortens visible thigh vertically!)
+      const restKnee = this.solveTwoLinkKnee(
+        swingHip,
+        { x: ropeFootX, y: ropeFootY },
+        SKELETON.THIGH * scale,
+        SKELETON.SHIN * scale,
+        swingSide,
+        this.kneeWobble.angle * 0.45,
+      );
+
+      // Lifted knee & dangling shin blend smoothly with liftArc (0 at start/end -> 1 at peak!)
       const foreshortenedThigh = SKELETON.THIGH * scale * (0.94 - liftArc * 0.42);
-      const kneeOutX = swingSide * (7 + liftArc * 11) + this.kneeWobble.angle * 0.45;
-      const kneeTargetX = swingHip.x * 0.6 + landTargetX * 0.4 + kneeOutX;
-      const kneeTargetY = swingHip.y + foreshortenedThigh - liftArc * 12;
-      swingKnee = { x: kneeTargetX, y: kneeTargetY };
+      const liftedKneeX = swingHip.x * 0.55 + ropeFootX * 0.45 + swingSide * (8 + liftArc * 10);
+      const liftedKneeY = swingHip.y + foreshortenedThigh - liftArc * 14;
 
-      // Dangling shin blends into precise rope placement as phi approaches 1
+      swingKnee = {
+        x: restKnee.x + (liftedKneeX - restKnee.x) * liftArc,
+        y: restKnee.y + (liftedKneeY - restKnee.y) * liftArc,
+      };
+
       const shinLen = SKELETON.SHIN * scale * (0.95 - liftArc * 0.14);
       const dangleAngle = Math.PI / 2 + this.swingShin.angle + swingSide * 0.08;
       const dangleFootX = swingKnee.x + Math.cos(dangleAngle) * shinLen;
-      const dangleFootY = swingKnee.y + Math.sin(dangleAngle) * shinLen - liftArc * 22;
+      const dangleFootY = swingKnee.y + Math.sin(dangleAngle) * shinLen - liftArc * 24;
 
-      const plantBlend = phi < 0.68 ? 0 : Math.pow((phi - 0.68) / 0.32, 1.5);
+      const dangleWeight = Math.pow(liftArc, 0.8);
       swingFootPos = {
-        x: dangleFootX + (landTargetX - dangleFootX) * plantBlend,
-        y: dangleFootY + (landTargetY - dangleFootY) * plantBlend,
+        x: ropeFootX + (dangleFootX - ropeFootX) * dangleWeight,
+        y: ropeFootY + (dangleFootY - ropeFootY) * dangleWeight,
       };
     }
 

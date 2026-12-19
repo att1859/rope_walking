@@ -30,18 +30,15 @@ export const BALANCE = {
   FALL_ANGLE_RAD: 1.15, // ~66 deg
   DANGER_ANGLE_RAD: 0.68, // ~39 deg
   CREAK_ANGLE_RAD: 0.78, // ~45 deg
-  BASE_GRAVITY: 2.65,
-  ANGULAR_DAMPING: 0.86,
-  TAP_IMPULSE: 0.48,
-  TAP_COOLDOWN_S: 0.06,
-  HOLD_TORQUE: 4.75,
-  // Tap-driven walking energy parameters
-  TAP_WALK_BOOST_ALT: 0.46, // Alternating L <-> R taps give strong forward stride
-  TAP_WALK_BOOST_SAME: 0.30, // Rapid same-side taps still push forward
-  WALK_ENERGY_MAX: 2.15,
-  WALK_DECAY_BASE: 0.74,
-  WALK_DECAY_LINEAR: 0.56,
-  WALK_STEP_SPEED_MULT: 1.92,
+  BASE_GRAVITY: 2.55,
+  ANGULAR_DAMPING: 0.9,
+  TAP_IMPULSE: 0.42,
+  TAP_COOLDOWN_S: 0.05,
+  HOLD_TORQUE: 4.6,
+  // 1-tap = 1-step discrete walking parameters
+  STEP_BASE_SPEED: 3.1, // 1 tap completes 1 crisp step in ~0.32s
+  STEP_RUSH_SPEED: 5.2, // Rapid tapping accelerates smoothly up to ~5.2 steps/s
+  MAX_BUFFERED_STEPS: 1, // Max 1 queued step ahead of the current step (zero runaway autopilot)
   ROPE_MAX_X: 48,
   ROPE_K_Y: 165,
   ROPE_C_Y: 11.5,

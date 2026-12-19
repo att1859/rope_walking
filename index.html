@@ -9,12 +9,12 @@
     <title>외줄타기 — 덜그럭 스틱맨 밸런스 게임</title>
     <meta
       name="description"
-      content="부채 하나로 버티는 아찔한 한 걸음! 좌우 터치로 덜그럭거리는 스틱맨의 균형을 잡고 최대한 멀리 걸어가 보세요."
+      content="부채 하나로 버티는 아찔한 한 걸음! 좌우 터치로 덜그럭거리는 스틱맨의 균형을 잡고 우주까지 걸어가 보세요."
     />
     <meta property="og:title" content="외줄타기 — 덜그럭 스틱맨 밸런스 게임" />
     <meta
       property="og:description"
-      content="부채 하나로 버티는 아찔한 한 걸음! 덜그럭거리는 스틱맨으로 어디까지 갈 수 있을까?"
+      content="흙절벽에서 우주까지, 덜그럭거리는 스틱맨으로 어디까지 갈 수 있을까?"
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -24,7 +24,7 @@
     <div id="app">
       <canvas id="game-canvas" aria-label="외줄타기 게임 화면"></canvas>
 
-      <!-- 상단 사운드 토글 -->
+      <!-- 상단 사운드 토글 (통일된 SVG 스트로크 아이콘) -->
       <button
         id="mute-btn"
         class="icon-btn"
@@ -32,89 +32,106 @@
         aria-label="사운드 켜기/끄기"
         title="사운드 켜기/끄기"
       >
-        <span id="mute-icon">🔊</span>
+        <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
       </button>
 
-      <!-- READY 오버레이 -->
+      <!-- READY 오버레이 (간결한 타이포 + 조용한 하단 조작 가이드) -->
       <div id="ready-overlay" class="overlay-layer">
         <div class="title-block">
-          <div class="title-badge">HIGHLINE BALANCE</div>
           <h1 class="game-title">외줄타기</h1>
           <p class="game-subtitle">부채 하나로 버티는 아찔한 한 걸음</p>
-          <div id="ready-best" class="best-pill hidden">BEST 0.0m</div>
+          <div id="ready-best" class="best-line hidden">최고 기록 0.0m</div>
         </div>
 
-        <div class="touch-guide" aria-hidden="true">
-          <div class="guide-half guide-left">
-            <span class="guide-arrow">◀</span>
-            <span class="guide-label">왼쪽 균형</span>
-            <span class="guide-key">A / ←</span>
+        <div class="ready-bottom">
+          <div class="touch-guide" aria-hidden="true">
+            <div class="guide-half">
+              <span class="guide-label">← 왼쪽</span>
+            </div>
+            <div class="guide-divider"></div>
+            <div class="guide-half">
+              <span class="guide-label">오른쪽 →</span>
+            </div>
           </div>
-          <div class="guide-divider"></div>
-          <div class="guide-half guide-right">
-            <span class="guide-arrow">▶</span>
-            <span class="guide-label">오른쪽 균형</span>
-            <span class="guide-key">D / →</span>
-          </div>
+          <p class="start-hint">한 번 터치 = 한 걸음 · 좌우로 균형 잡으며 전진</p>
         </div>
-        <div class="start-hint">좌 · 우 번갈아 터치하며 전진! 많이 누를수록 빨라져요</div>
       </div>
 
-      <!-- PLAYING HUD -->
+      <!-- PLAYING HUD (핵심 수치 + 현재 구간 1줄로 최소화) -->
       <div id="playing-hud" class="hud-layer hidden">
         <div class="hud-top">
-          <div id="hud-new-best" class="new-best-badge hidden">NEW BEST!</div>
+          <div id="hud-new-best" class="new-best-tag hidden">NEW BEST</div>
           <div id="hud-distance" class="hud-distance">0.0m</div>
-          <div class="hud-subrow">
-            <span id="hud-steps">0걸음</span>
+          <div class="hud-meta">
+            <span id="hud-zone" class="hud-zone">흙절벽 협곡</span>
             <span class="hud-dot">·</span>
-            <span id="hud-best">BEST 0.0m</span>
+            <span id="hud-steps">0걸음</span>
           </div>
-          <div id="hud-zone" class="hud-zone">흙절벽 협곡</div>
           <div id="hud-wind" class="hud-wind hidden">
-            <span id="hud-wind-icon">🍃</span>
-            <span id="hud-wind-label">산바람</span>
-            <span id="hud-wind-arrow">──▶</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"></path>
+              <path d="M9.6 4.6A2 2 0 1 1 11 8H2"></path>
+              <path d="M12.6 19.4A2 2 0 1 0 14 16H2"></path>
+            </svg>
+            <span id="hud-wind-label">바람</span>
+            <span id="hud-wind-arrow">→</span>
           </div>
         </div>
       </div>
 
-      <!-- GAME OVER 모달 -->
+      <!-- GAME OVER 모달 (이중 테두리 제거, 풀블리드 스냅샷 + 단정한 종이 카드) -->
       <div id="gameover-overlay" class="modal-backdrop hidden">
         <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
           <div class="snapshot-frame">
             <img id="result-snapshot" alt="추락 순간 스냅샷" />
-            <div class="snapshot-tag" id="result-snapshot-tag">앗, 덜그럭!</div>
-            <div class="snapshot-new-best hidden" id="result-new-best">NEW BEST!</div>
-          </div>
-
-          <div class="result-stats">
-            <div class="result-distance-row">
-              <span id="result-distance" class="result-distance">0.0m</span>
-              <span id="result-steps" class="result-steps">0걸음</span>
+            <div class="snapshot-caption">
+              <span id="result-snapshot-tag">앗, 덜그럭!</span>
+              <span class="snapshot-new-best hidden" id="result-new-best">NEW BEST</span>
             </div>
-            <div id="result-title" class="result-rank-title">출발선 다이빙 선수</div>
-            <p id="result-comment" class="result-comment">
-              첫 발 떼자마자 절벽 바람과 하나가 되었습니다.
-            </p>
-            <div id="result-best-line" class="result-best-line">최고 기록 0.0m</div>
           </div>
 
-          <div class="result-actions">
-            <button id="retry-btn" class="btn btn-primary" type="button">
-              <span>다시 걷기</span>
-              <span class="btn-shortcut">Space</span>
-            </button>
-            <div class="share-row">
-              <button id="share-x-btn" class="btn btn-x" type="button">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-                </svg>
-                <span>X에 기록 공유</span>
+          <div class="result-body">
+            <div class="result-stats">
+              <div class="result-distance-row">
+                <span id="result-distance" class="result-distance">0.0m</span>
+                <span id="result-steps" class="result-steps">0걸음</span>
+              </div>
+              <div id="result-title" class="result-rank-title">출발선 다이빙 선수</div>
+              <p id="result-comment" class="result-comment">
+                첫 발 떼자마자 흙절벽 바람과 하나가 되었습니다.
+              </p>
+              <div id="result-best-line" class="result-best-line">최고 기록 0.0m</div>
+            </div>
+
+            <div class="result-actions">
+              <button id="retry-btn" class="btn btn-primary" type="button">
+                <span>다시 걷기</span>
+                <span class="btn-shortcut">Space</span>
               </button>
-              <button id="copy-card-btn" class="btn btn-secondary" type="button">
-                <span>📸 결과 카드 복사</span>
-              </button>
+              <div class="share-row">
+                <button id="share-x-btn" class="btn btn-x" type="button">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="currentColor">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                  </svg>
+                  <span>X 공유</span>
+                </button>
+                <button id="copy-card-btn" class="btn btn-secondary" type="button">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span>카드 복사</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

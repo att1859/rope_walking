@@ -26,12 +26,13 @@ export class BalancePhysics {
   public ropeVy = 0;
   public ropeVibration = 0;
 
-  // Forward walking progression (tap-powered!)
+  // Discrete 1-tap = 1-step forward walking progression
   public distanceM = 0;
   public steps = 0;
-  public stepPhase = 0; // 0..1
-  public stanceFoot: -1 | 1 = -1; // -1 = left foot on rope, +1 = right foot on rope
-  public walkEnergy = 0; // Pumped by tapping; 0 when idle
+  public stepPhase = 0; // 0..1 while isStepping is true, 0 when paused between taps
+  public stanceFoot: -1 | 1 = -1; // -1 = left foot planted, +1 = right foot planted
+  public isStepping = false;
+  public pendingSteps = 0;
   public currentStepRate = 0;
 
   // Wind simulation
@@ -43,7 +44,6 @@ export class BalancePhysics {
 
   // Input tracking
   private tapCooldown = 0;
-  private lastTapDir: InputDir = 0;
   private timeSinceTap = 0;
   private lastMilestoneBucket = 0;
   private lastBiomeId = 'DIRT';
@@ -64,7 +64,8 @@ export class BalancePhysics {
     this.steps = 0;
     this.stepPhase = 0;
     this.stanceFoot = -1;
-    this.walkEnergy = 0;
+    this.isStepping = false;
+    this.pendingSteps = 0;
     this.currentStepRate = 0;
     this.windForce = 0;
     this.windDir = Math.random() < 0.5 ? -1 : 1;
@@ -72,7 +73,6 @@ export class BalancePhysics {
     this.gustTimer = 3.5;
     this.windTime = 0;
     this.tapCooldown = 0;
-    this.lastTapDir = 0;
     this.timeSinceTap = 0;
     this.lastMilestoneBucket = 0;
     this.lastBiomeId = 'DIRT';
@@ -91,37 +91,39 @@ export class BalancePhysics {
   }
 
   /**
-   * Every tap BOTH balances the stickman AND pumps forward walking energy!
-   * Alternating L <-> R taps pump the strongest forward speed; rapid tapping goes faster.
+   * 1 Tap = 1 Step!
+   * Immediately initiates one full crisp step (or queues up to 1 next step when rapid-tapping),
+   * while applying directional left/right balance correction.
    */
   public applyTapImpulse(dir: -1 | 1, isFirstStart: boolean): boolean {
     this.timeSinceTap = 0;
-    const isAlternating = this.lastTapDir !== 0 && this.lastTapDir !== dir;
-    this.lastTapDir = dir;
+
+    // Queue exactly 1 discrete step per tap
+    if (!this.isStepping) {
+      this.isStepping = true;
+      this.stepPhase = 0;
+    } else if (this.pendingSteps < BALANCE.MAX_BUFFERED_STEPS) {
+      this.pendingSteps += 1;
+    }
 
     if (isFirstStart) {
-      this.walkEnergy = 0.62;
-      this.omega = dir * BALANCE.TAP_IMPULSE * 0.55;
-      this.ropeVy += BALANCE.STEP_DIP_IMPULSE * 0.5;
-      this.ropeVx += -dir * 22;
-      this.ropeVibration = Math.min(1, this.ropeVibration + 0.42);
+      this.omega = dir * BALANCE.TAP_IMPULSE * 0.52;
+      this.ropeVy += BALANCE.STEP_DIP_IMPULSE * 0.45;
+      this.ropeVx += -dir * 20;
+      this.ropeVibration = Math.min(1, this.ropeVibration + 0.4);
       this.tapCooldown = BALANCE.TAP_COOLDOWN_S;
       return true;
     }
 
-    // Pump forward stride momentum — more taps = faster walking!
-    const boost = isAlternating ? BALANCE.TAP_WALK_BOOST_ALT : BALANCE.TAP_WALK_BOOST_SAME;
-    this.walkEnergy = Math.min(BALANCE.WALK_ENERGY_MAX, this.walkEnergy + boost);
-
     if (this.tapCooldown > 0) {
-      this.omega += dir * BALANCE.TAP_IMPULSE * 0.36;
-      this.ropeVx += -dir * 11;
+      this.omega += dir * BALANCE.TAP_IMPULSE * 0.42;
+      this.ropeVx += -dir * 10;
       return false;
     }
 
     this.omega += dir * BALANCE.TAP_IMPULSE;
-    this.ropeVx += -dir * 20;
-    this.ropeVibration = Math.min(1, this.ropeVibration + 0.24);
+    this.ropeVx += -dir * 18;
+    this.ropeVibration = Math.min(1, this.ropeVibration + 0.22);
     this.tapCooldown = BALANCE.TAP_COOLDOWN_S;
     return true;
   }
@@ -152,49 +154,57 @@ export class BalancePhysics {
     // 1. Wind & Gust Update
     this.updateWind(dt, events);
 
-    // 2. Tap-Driven Walking Energy Decay & Step Cadence
-    // No tapping -> walkEnergy decays quickly to 0 -> stickman stops advancing!
-    const decayRate = BALANCE.WALK_DECAY_BASE + this.walkEnergy * BALANCE.WALK_DECAY_LINEAR;
-    this.walkEnergy = Math.max(0, this.walkEnergy - decayRate * dt);
-
+    // 2. Discrete 1-Tap = 1-Step Execution
     const absTheta = Math.abs(this.theta);
     const stabilityFactor =
-      absTheta < 0.35
+      absTheta < 0.42
         ? 1.0
-        : absTheta > 0.78
-          ? 0.28
-          : 1.0 - ((absTheta - 0.35) / 0.43) * 0.72;
+        : absTheta > 0.86
+          ? 0.58
+          : 1.0 - ((absTheta - 0.42) / 0.44) * 0.42;
 
-    this.currentStepRate =
-      this.walkEnergy > 0.025
-        ? this.walkEnergy * BALANCE.WALK_STEP_SPEED_MULT * stabilityFactor
-        : 0;
+    if (this.isStepping) {
+      const targetSpeed =
+        this.pendingSteps > 0 ? BALANCE.STEP_RUSH_SPEED : BALANCE.STEP_BASE_SPEED;
+      this.currentStepRate = targetSpeed * stabilityFactor;
+      this.stepPhase += this.currentStepRate * dt;
 
-    const phaseDelta = this.currentStepRate * dt;
-    this.stepPhase += phaseDelta;
+      if (this.stepPhase >= 1.0) {
+        this.steps += 1;
+        this.stanceFoot = this.stanceFoot === -1 ? 1 : -1;
+        events.stepped = true;
+        events.stepSide = this.stanceFoot;
 
-    const prevDist = this.distanceM;
-    if (this.stepPhase >= 1.0) {
-      this.stepPhase -= 1.0;
-      this.steps += 1;
-      this.stanceFoot = this.stanceFoot === -1 ? 1 : -1;
-      events.stepped = true;
-      events.stepSide = this.stanceFoot;
+        // Crisp landing jolt & weight-transfer kick
+        const speedScale = this.pendingSteps > 0 ? 1.18 : 0.95;
+        this.ropeVy += BALANCE.STEP_DIP_IMPULSE * (0.85 + Math.random() * 0.2) * speedScale;
+        this.ropeVibration = Math.min(1, this.ropeVibration + 0.62);
 
-      // Landing jolt: faster striding = livelier bounce & weight transfer!
-      const speedScale = Math.min(1.45, 0.8 + this.walkEnergy * 0.35);
-      this.ropeVy += BALANCE.STEP_DIP_IMPULSE * (0.85 + Math.random() * 0.25) * speedScale;
-      this.ropeVibration = Math.min(1, this.ropeVibration + 0.65);
+        const naturalSide =
+          this.stanceFoot * this.difficulty.stepKick * (0.6 + Math.random() * 0.45) * speedScale;
+        const jitter = (Math.random() - 0.5) * this.difficulty.stepKick * 0.55;
+        this.omega += naturalSide + jitter;
+        this.ropeVx += -this.stanceFoot * (15 + this.difficulty.stepKick * 54);
 
-      const naturalSide =
-        this.stanceFoot * this.difficulty.stepKick * (0.65 + Math.random() * 0.5) * speedScale;
-      const jitter = (Math.random() - 0.5) * this.difficulty.stepKick * 0.65;
-      this.omega += naturalSide + jitter;
-      this.ropeVx += -this.stanceFoot * (16 + this.difficulty.stepKick * 58);
+        // Continue seamlessly if another tap was queued; otherwise come to a crisp full stop!
+        if (this.pendingSteps > 0) {
+          this.pendingSteps -= 1;
+          this.stepPhase -= 1.0;
+        } else {
+          this.isStepping = false;
+          this.stepPhase = 0;
+          this.currentStepRate = 0;
+        }
+      }
+    } else {
+      this.currentStepRate = 0;
+      this.stepPhase = 0;
     }
 
-    // Distance only increases while actively stepping forward
-    this.distanceM = Math.max(prevDist, (this.steps + this.stepPhase) * SKELETON.STEP_DISTANCE_M);
+    // Exact distance: completed steps + active step progress
+    const exactDist =
+      (this.steps + (this.isStepping ? this.stepPhase : 0)) * SKELETON.STEP_DISTANCE_M;
+    this.distanceM = Math.max(this.distanceM, exactDist);
 
     // Detect 10m milestone crossing
     const currentBucket = Math.floor(this.distanceM / 10);
@@ -238,17 +248,17 @@ export class BalancePhysics {
     const clampedRopeAccel = Math.max(-420, Math.min(420, ropeAccelX));
     const alphaRope = -this.difficulty.ropeFeedback * clampedRopeAccel;
 
-    // Stall instability: if the player stops touching for >0.45s, gravity & wobble tip them off!
+    // Stall wobble if player doesn't touch at all for >0.5s
     let stallWobble = 0;
-    if (this.timeSinceTap > 0.42 && holdDir === 0) {
+    if (this.timeSinceTap > 0.5 && holdDir === 0) {
       const tipDir =
         Math.abs(this.theta) > 0.025
           ? Math.sign(this.theta)
           : Math.sin(this.elapsed * 2.9) >= 0
             ? 1
             : -1;
-      const ramp = Math.min(1.3, (this.timeSinceTap - 0.42) * 1.15);
-      stallWobble = tipDir * (0.55 + ramp * 0.85);
+      const ramp = Math.min(1.25, (this.timeSinceTap - 0.5) * 1.1);
+      stallWobble = tipDir * (0.5 + ramp * 0.8);
     }
 
     this.alpha =

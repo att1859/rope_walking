@@ -9,7 +9,8 @@ export interface OverlayCallbacks {
 
 export class GameOverlay {
   private readonly muteBtn = document.getElementById('mute-btn') as HTMLButtonElement;
-  private readonly muteIcon = document.getElementById('mute-icon') as HTMLSpanElement;
+  private readonly iconSoundOn = document.getElementById('icon-sound-on') as unknown as SVGSVGElement;
+  private readonly iconSoundOff = document.getElementById('icon-sound-off') as unknown as SVGSVGElement;
 
   private readonly readyOverlay = document.getElementById('ready-overlay') as HTMLDivElement;
   private readonly readyBest = document.getElementById('ready-best') as HTMLDivElement;
@@ -18,16 +19,15 @@ export class GameOverlay {
   private readonly hudNewBest = document.getElementById('hud-new-best') as HTMLDivElement;
   private readonly hudDistance = document.getElementById('hud-distance') as HTMLDivElement;
   private readonly hudSteps = document.getElementById('hud-steps') as HTMLSpanElement;
-  private readonly hudBest = document.getElementById('hud-best') as HTMLSpanElement;
-  private readonly hudZone = document.getElementById('hud-zone') as HTMLDivElement;
+  private readonly hudZone = document.getElementById('hud-zone') as HTMLSpanElement;
   private readonly hudWind = document.getElementById('hud-wind') as HTMLDivElement;
   private readonly hudWindLabel = document.getElementById('hud-wind-label') as HTMLSpanElement;
   private readonly hudWindArrow = document.getElementById('hud-wind-arrow') as HTMLSpanElement;
 
   private readonly gameoverOverlay = document.getElementById('gameover-overlay') as HTMLDivElement;
   private readonly resultSnapshot = document.getElementById('result-snapshot') as HTMLImageElement;
-  private readonly resultSnapshotTag = document.getElementById('result-snapshot-tag') as HTMLDivElement;
-  private readonly resultNewBest = document.getElementById('result-new-best') as HTMLDivElement;
+  private readonly resultSnapshotTag = document.getElementById('result-snapshot-tag') as HTMLSpanElement;
+  private readonly resultNewBest = document.getElementById('result-new-best') as HTMLSpanElement;
   private readonly resultDistance = document.getElementById('result-distance') as HTMLSpanElement;
   private readonly resultSteps = document.getElementById('result-steps') as HTMLSpanElement;
   private readonly resultTitle = document.getElementById('result-title') as HTMLDivElement;
@@ -52,7 +52,8 @@ export class GameOverlay {
     this.muteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const muted = this.callbacks.onToggleMute();
-      this.muteIcon.textContent = muted ? '🔇' : '🔊';
+      this.iconSoundOn.classList.toggle('hidden', muted);
+      this.iconSoundOff.classList.toggle('hidden', !muted);
     });
 
     this.retryBtn.addEventListener('click', () => {
@@ -72,14 +73,14 @@ export class GameOverlay {
       try {
         const outcome = await copyOrSaveShareCard(this.lastSnapshotCanvas, this.lastResult);
         if (outcome === 'copied') {
-          this.showToast('클립보드에 결과 이미지가 복사되었습니다! X에 붙여넣어 보세요');
+          this.showToast('결과 카드가 클립보드에 복사되었습니다');
         } else if (outcome === 'shared') {
-          this.showToast('결과 카드를 공유했습니다!');
+          this.showToast('결과 카드를 공유했습니다');
         } else {
-          this.showToast('결과 카드 PNG 이미지를 저장했습니다!');
+          this.showToast('결과 카드 PNG 이미지를 저장했습니다');
         }
       } catch {
-        this.showToast('이미지 생성에 실패했습니다. 다시 시도해 주세요.');
+        this.showToast('이미지 생성에 실패했습니다. 다시 시도해 주세요');
       }
     });
   }
@@ -99,20 +100,19 @@ export class GameOverlay {
     this.gameoverOverlay.classList.add('hidden');
 
     if (bestM > 0.05) {
-      this.readyBest.textContent = `BEST ${bestM.toFixed(1)}m`;
+      this.readyBest.textContent = `최고 기록 ${bestM.toFixed(1)}m`;
       this.readyBest.classList.remove('hidden');
     } else {
       this.readyBest.classList.add('hidden');
     }
   }
 
-  public showPlaying(bestM: number): void {
+  public showPlaying(_bestM: number): void {
     this.gameoverOverlay.classList.add('hidden');
     this.playingHud.classList.remove('hidden');
     this.hudNewBest.classList.add('hidden');
     this.hudDistance.textContent = '0.0m';
     this.hudSteps.textContent = '0걸음';
-    this.hudBest.textContent = `BEST ${bestM.toFixed(1)}m`;
     this.hudZone.textContent = '흙절벽 협곡';
     this.hudWind.classList.add('hidden');
 
@@ -121,14 +121,13 @@ export class GameOverlay {
       this.readyHideTimer = window.setTimeout(() => {
         this.readyOverlay.classList.add('hidden');
         this.readyOverlay.classList.remove('fading-out');
-      }, 360);
+      }, 320);
     }
   }
 
-  public updatePlayingHud(balance: BalancePhysics, bestM: number, isNewBest: boolean): void {
+  public updatePlayingHud(balance: BalancePhysics, _bestM: number, isNewBest: boolean): void {
     this.hudDistance.textContent = `${balance.distanceM.toFixed(1)}m`;
     this.hudSteps.textContent = `${balance.steps}걸음`;
-    this.hudBest.textContent = `BEST ${Math.max(bestM, balance.distanceM).toFixed(1)}m`;
     this.hudZone.textContent = balance.difficulty.zoneName;
 
     if (isNewBest && balance.distanceM >= 1.0) {
@@ -139,15 +138,14 @@ export class GameOverlay {
       this.hudWind.classList.add('hidden');
     } else {
       this.hudWind.classList.remove('hidden', 'gust-warning', 'gust-active');
-      const arrow = balance.windDir > 0 ? '──▶' : '◀──';
-      this.hudWindArrow.textContent = arrow;
+      this.hudWindArrow.textContent = balance.windDir > 0 ? '→' : '←';
 
       if (balance.windPhase === 'GUST_WARNING') {
         this.hudWind.classList.add('gust-warning');
-        this.hudWindLabel.textContent = '돌풍 예고!';
+        this.hudWindLabel.textContent = '돌풍 예고';
       } else if (balance.windPhase === 'GUST_ACTIVE') {
         this.hudWind.classList.add('gust-active');
-        this.hudWindLabel.textContent = '강한 돌풍!';
+        this.hudWindLabel.textContent = '강한 돌풍';
       } else {
         const biomeWind: Record<string, string> = {
           CITY: '빌딩풍',
@@ -194,11 +192,7 @@ export class GameOverlay {
     this.resultComment.textContent = rank.comment;
     this.resultBestLine.textContent = `최고 기록 ${result.bestM.toFixed(1)}m`;
 
-    if (result.isNewBest) {
-      this.resultNewBest.classList.remove('hidden');
-    } else {
-      this.resultNewBest.classList.add('hidden');
-    }
+    this.resultNewBest.classList.toggle('hidden', !result.isNewBest);
 
     this.playingHud.classList.add('hidden');
     this.gameoverOverlay.classList.remove('hidden');
