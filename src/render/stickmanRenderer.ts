@@ -178,13 +178,6 @@ export class StickmanRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Subtle traditional headband (머리끈) accent
-    ctx.strokeStyle = '#d44432';
-    ctx.lineWidth = Math.max(2.2, r * 0.19);
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 1.2, -Math.PI * 0.84, -Math.PI * 0.16);
-    ctx.stroke();
-
     // Minimalist comic eyes reacting to balance danger / fall
     const eyeY = r * 0.06;
     const eyeX = r * 0.34;

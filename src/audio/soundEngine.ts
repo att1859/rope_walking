@@ -12,6 +12,8 @@ export class SoundEngine {
   private sfxGain: GainNode | null = null;
   private ambienceGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private pinkNoiseBuffer: AudioBuffer | null = null;
+  private brownNoiseBuffer: AudioBuffer | null = null;
 
   private muted = false;
   private ambienceStarted = false;
@@ -93,6 +95,8 @@ export class SoundEngine {
       compressor.connect(this.ctx.destination);
 
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
+      this.pinkNoiseBuffer = this.createPinkNoiseBuffer(this.ctx);
+      this.brownNoiseBuffer = this.createBrownNoiseBuffer(this.ctx);
     }
 
     if (this.ctx.state === 'suspended') {
@@ -107,14 +111,25 @@ export class SoundEngine {
   }
 
   private ensureAmbienceRunning(): void {
-    if (this.ambienceStarted || !this.ctx || !this.ambienceGain || !this.noiseBuffer) return;
+    if (
+      this.ambienceStarted ||
+      !this.ctx ||
+      !this.ambienceGain ||
+      !this.pinkNoiseBuffer ||
+      !this.brownNoiseBuffer
+    ) {
+      return;
+    }
     this.ambienceStarted = true;
 
-    // 2겹 고공 협곡 바람 앰비언스 (무멜로디)
-    this.startAmbientWindLayer(0.24, 340, 0.14);
-    this.startAmbientWindLayer(0.12, 720, 0.07);
+    // 1) 깊은 협곡 공기층 (브라운 노이즈 저역 — 웅장하고 자연스러운 고공 공기감)
+    this.startOrganicWindLayer(this.brownNoiseBuffer, 'lowpass', 175, 0.7, 0.3, 0.07, 0.19, 0.0);
+    // 2) 자연스러운 산바람 흐름 (핑크 노이즈 중역 — 2중 비정수 LFO + 스테레오 패닝 드리프트)
+    this.startOrganicWindLayer(this.pinkNoiseBuffer, 'bandpass', 340, 1.15, 0.24, 0.11, 0.29, 0.13);
+    // 3) 은은한 상층 공기 결 (핑크 노이즈 중고역)
+    this.startOrganicWindLayer(this.pinkNoiseBuffer, 'bandpass', 780, 1.8, 0.065, 0.09, 0.23, 0.17);
 
-    // 간헐적인 협곡 공기 흐름 + 미세한 로프 울림
+    // 간헐적인 바람결 강약 + 미세한 로프 울림
     window.setInterval(() => {
       if (
         this.muted ||
@@ -127,46 +142,90 @@ export class SoundEngine {
       }
       const t = this.ctx.currentTime + 0.02;
       if (this.ambienceStep === 0 || this.ambienceStep === 4) {
-        this.playSweptNoise(this.ambienceGain, t, 1.4, 240, 480, 2.0, 0.09);
+        this.playPinkWindSwell(this.ambienceGain, t, 2.1, 210, 490, 1.2, 0.11);
       } else if (this.ambienceStep === 2 || this.ambienceStep === 6) {
-        this.playSweptNoise(this.ambienceGain, t, 1.2, 420, 210, 1.8, 0.07);
+        this.playPinkWindSwell(this.ambienceGain, t, 1.8, 430, 195, 1.1, 0.085);
       }
       if (this.ambienceStep === 3) {
-        this.playPluckedString(this.ambienceGain, t, 82.41, 0.9, 0.06, 0.996);
+        this.playPluckedString(this.ambienceGain, t, 82.41, 0.9, 0.055, 0.996);
       }
       this.ambienceStep = (this.ambienceStep + 1) % 8;
-    }, 1900);
+    }, 2200);
   }
 
-  private startAmbientWindLayer(gainAmt: number, baseFreq: number, lfoHz: number): void {
-    if (!this.ctx || !this.ambienceGain || !this.noiseBuffer) return;
+  private startOrganicWindLayer(
+    buffer: AudioBuffer,
+    filterType: BiquadFilterType,
+    baseFreq: number,
+    q: number,
+    gainAmt: number,
+    lfo1Hz: number,
+    lfo2Hz: number,
+    panRateHz: number
+  ): void {
+    if (!this.ctx || !this.ambienceGain) return;
     const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
+    src.buffer = buffer;
     src.loop = true;
 
     const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
+    filter.type = filterType;
     filter.frequency.value = baseFreq;
-    filter.Q.value = 1.6;
+    filter.Q.value = q;
 
-    const lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
-    lfo.type = 'sine';
-    lfo.frequency.value = lfoHz;
-    lfoGain.gain.value = baseFreq * 0.42;
-    lfo.connect(lfoGain);
-    lfoGain.connect(filter.frequency);
+    // 2개의 서로 다른 느린 주기로 필터 주파수를 흔들어 기계적인 반복감 제거
+    const lfo1 = this.ctx.createOscillator();
+    const lfo1Gain = this.ctx.createGain();
+    lfo1.type = 'sine';
+    lfo1.frequency.value = lfo1Hz;
+    lfo1Gain.gain.value = baseFreq * 0.34;
+    lfo1.connect(lfo1Gain);
+    lfo1Gain.connect(filter.frequency);
+
+    const lfo2 = this.ctx.createOscillator();
+    const lfo2Gain = this.ctx.createGain();
+    lfo2.type = 'sine';
+    lfo2.frequency.value = lfo2Hz;
+    lfo2Gain.gain.value = baseFreq * 0.16;
+    lfo2.connect(lfo2Gain);
+    lfo2Gain.connect(filter.frequency);
+
+    // 볼륨도 바람결처럼 천천히 호흡
+    const ampLfo = this.ctx.createOscillator();
+    const ampLfoGain = this.ctx.createGain();
+    ampLfo.type = 'sine';
+    ampLfo.frequency.value = lfo1Hz * 0.83;
+    ampLfoGain.gain.value = gainAmt * 0.28;
 
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-    g.gain.linearRampToValueAtTime(gainAmt, this.ctx.currentTime + 0.7);
+    g.gain.linearRampToValueAtTime(gainAmt, this.ctx.currentTime + 0.9);
+    ampLfo.connect(ampLfoGain);
+    ampLfoGain.connect(g.gain);
 
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.ambienceGain);
 
-    src.start();
-    lfo.start();
+    if (panRateHz > 0 && typeof this.ctx.createStereoPanner === 'function') {
+      const panner = this.ctx.createStereoPanner();
+      const panLfo = this.ctx.createOscillator();
+      const panLfoGain = this.ctx.createGain();
+      panLfo.type = 'sine';
+      panLfo.frequency.value = panRateHz;
+      panLfoGain.gain.value = 0.38;
+      panLfo.connect(panLfoGain);
+      panLfoGain.connect(panner.pan);
+      g.connect(panner);
+      panner.connect(this.ambienceGain);
+      panLfo.start();
+    } else {
+      g.connect(this.ambienceGain);
+    }
+
+    src.start(0, Math.random() * 2.0);
+    lfo1.start();
+    lfo2.start();
+    ampLfo.start();
   }
 
   /**
@@ -247,29 +306,49 @@ export class SoundEngine {
   }
 
   /**
-   * 협곡을 지나가는 돌풍 예고 바람 소리
+   * 협곡을 훑고 지나가는 리얼한 돌풍 예고 바람 소리 (브라운+핑크 노이즈 3겹 스웰)
    */
   public playWindGustWarning(): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.sfxGain) return;
+    if (
+      this.muted ||
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      !this.sfxGain ||
+      !this.pinkNoiseBuffer ||
+      !this.brownNoiseBuffer
+    ) {
+      return;
+    }
     const t = this.ctx.currentTime;
 
-    this.playSweptNoise(this.sfxGain, t, 1.1, 240, 640, 1.8, 0.24);
-    this.playSweptNoise(this.sfxGain, t + 0.35, 0.75, 580, 210, 1.5, 0.18);
+    // 1) 저역 공기압 밀려오는 소리 (브라운 노이즈)
+    this.playBufferWindGust(this.brownNoiseBuffer, this.sfxGain, t, 1.35, 130, 340, 145, 0.9, 0.36);
+    // 2) 본체 돌풍 휘몰아침 (핑크 노이즈)
+    this.playBufferWindGust(this.pinkNoiseBuffer, this.sfxGain, t + 0.06, 1.28, 250, 840, 280, 1.5, 0.3);
+    // 3) 귓가를 스치는 얇은 상층 바람결
+    this.playBufferWindGust(this.pinkNoiseBuffer, this.sfxGain, t + 0.16, 1.05, 680, 1480, 560, 2.4, 0.12);
   }
 
   /**
-   * 추락 시 도미노처럼 쏟아지는 나무 인형 관절 + 묵직한 착지
+   * 추락 시 C안 — 코믹한 슬라이드 휘슬 + 묵직한 "쿵!"
    */
   public playFall(): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.sfxGain) return;
     const t = this.ctx.currentTime;
 
-    const hits = [0, 0.06, 0.11, 0.17, 0.25, 0.34, 0.45];
-    hits.forEach((off, idx) => {
-      const freq = 540 - idx * 38 + Math.random() * 45;
-      this.playModalHit(this.sfxGain!, t + off, [freq, freq * 1.85], [0.16, 0.07], 0.07);
-    });
-    this.playDrumHit(this.sfxGain, t + 0.46, 95, 42, 0.28, 0.32);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(980, t);
+    osc.frequency.exponentialRampToValueAtTime(160, t + 0.48);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.52);
+
+    this.playDrumHit(this.sfxGain, t + 0.45, 130, 44, 0.22, 0.34);
   }
 
   /**
@@ -454,12 +533,115 @@ export class SoundEngine {
     src.start(t, Math.random() * 0.3, duration + 0.04);
   }
 
+  private playPinkWindSwell(
+    dest: AudioNode,
+    t: number,
+    duration: number,
+    startFreq: number,
+    endFreq: number,
+    q: number,
+    gainAmt: number
+  ): void {
+    if (!this.ctx || !this.pinkNoiseBuffer) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.pinkNoiseBuffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(startFreq, t);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + duration);
+    filter.Q.value = q;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gainAmt, t + duration * 0.42);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(dest);
+    src.start(t, Math.random() * 1.6, duration + 0.05);
+  }
+
+  private playBufferWindGust(
+    buffer: AudioBuffer,
+    dest: AudioNode,
+    t: number,
+    duration: number,
+    startFreq: number,
+    peakFreq: number,
+    endFreq: number,
+    q: number,
+    gainAmt: number
+  ): void {
+    if (!this.ctx) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(startFreq, t);
+    filter.frequency.exponentialRampToValueAtTime(peakFreq, t + duration * 0.44);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + duration);
+    filter.Q.value = q;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gainAmt, t + duration * 0.36);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(dest);
+    src.start(t, Math.random() * 2.0, duration + 0.05);
+  }
+
   private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
     const length = ctx.sampleRate * 1.5;
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
       data[i] = Math.random() * 2 - 1;
+    }
+    return buffer;
+  }
+
+  private createPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    // Paul Kellet's pink noise filter (1/f spectrum — warm, natural wind texture)
+    const length = ctx.sampleRate * 4.0;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    let b3 = 0;
+    let b4 = 0;
+    let b5 = 0;
+    let b6 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.969 * b2 + white * 0.153852;
+      b3 = 0.8665 * b3 + white * 0.3104856;
+      b4 = 0.55 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.016898;
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+    }
+    return buffer;
+  }
+
+  private createBrownNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    // 1/f^2 brownian noise for deep canyon air rumble
+    const length = ctx.sampleRate * 4.0;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.02 * white) / 1.02;
+      data[i] = lastOut * 3.5;
     }
     return buffer;
   }
