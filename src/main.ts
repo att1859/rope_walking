@@ -267,8 +267,10 @@ class RopeWalkingGame {
     this.ropeRenderer.drawUpperRope(ctx, this.balance);
     this.ropeRenderer.drawLowerRope(ctx, this.balance);
     const darkBackdropBoost =
-      this.background.getBiomeWeight(this.balance.distanceM, 'LAVA') * 0.65 +
+      this.background.getBiomeWeight(this.balance.distanceM, 'FOREST') * 0.15 +
       this.background.getBiomeWeight(this.balance.distanceM, 'CROCODILE') * 0.55 +
+      this.background.getBiomeWeight(this.balance.distanceM, 'CITY') * 0.2 +
+      this.background.getBiomeWeight(this.balance.distanceM, 'LAVA') * 0.65 +
       this.background.getBiomeWeight(this.balance.distanceM, 'SPACE') * 1.0;
     this.stickmanRenderer.draw(ctx, this.rig, darkBackdropBoost);
 

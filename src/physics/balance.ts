@@ -46,7 +46,7 @@ export class BalancePhysics {
   private tapCooldown = 0;
   private timeSinceTap = 0;
   private lastMilestoneBucket = 0;
-  private lastBiomeId = 'DIRT';
+  private lastBiomeId = 'FOREST';
   private elapsed = 0;
 
   public difficulty: DifficultyProfile = getDifficulty(0);
@@ -75,7 +75,7 @@ export class BalancePhysics {
     this.tapCooldown = 0;
     this.timeSinceTap = 0;
     this.lastMilestoneBucket = 0;
-    this.lastBiomeId = 'DIRT';
+    this.lastBiomeId = 'FOREST';
     this.elapsed = 0;
     this.difficulty = getDifficulty(0);
   }

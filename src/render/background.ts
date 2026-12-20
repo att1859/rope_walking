@@ -27,6 +27,15 @@ interface Crocodile {
   phase: number;
 }
 
+interface SharkFin {
+  x: number;
+  y: number;
+  dir: -1 | 1;
+  speed: number;
+  scale: number;
+  phase: number;
+}
+
 interface ShootingStar {
   x: number;
   y: number;
@@ -36,6 +45,12 @@ interface ShootingStar {
   maxLife: number;
 }
 
+interface FoliagePalette {
+  dark: string;
+  mid: string;
+  light: string;
+}
+
 const TRANSITION_SPAN_M = 4.5;
 
 export class CanyonBackground {
@@ -43,6 +58,7 @@ export class CanyonBackground {
   private readonly motes: AirMote[] = [];
   private readonly windStreaks: WindStreak[] = [];
   private readonly crocodiles: Crocodile[] = [];
+  private readonly sharkFins: SharkFin[] = [];
   private readonly shootingStars: ShootingStar[] = [];
 
   private bgShift = 0;
@@ -51,11 +67,12 @@ export class CanyonBackground {
 
   constructor() {
     this.biomeTextures = {
-      DIRT: this.generateDirtCanyon(),
-      CITY: this.generateCitySkyscrapers(),
-      OCEAN: this.generateOcean(),
-      LAVA: this.generateLavaVolcano(),
+      FOREST: this.generateLushForest(),
       CROCODILE: this.generateCrocodileSwamp(),
+      DESERT: this.generateDesert(),
+      OCEAN: this.generateOcean(),
+      CITY: this.generateCitySkyscrapers(),
+      LAVA: this.generateLavaVolcano(),
       SPACE: this.generateOuterSpace(),
     };
     this.initParticles();
@@ -156,412 +173,182 @@ export class CanyonBackground {
     ctx.fillRect(0, h * 0.62, w, h * 0.38);
   }
 
-  /**
-   * 1. 흙절벽 협곡 (0 ~ 15m) — faceted sandstone cliff walls receding into warm sunlit gorge
-   */
-  private generateDirtCanyon(): HTMLCanvasElement {
-    return this.createSoftScene((ctx, w, h) => {
-      // Sunlit dusty canyon valley sky & mist
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#c8b298');
-      sky.addColorStop(0.28, '#dfd0bc');
-      sky.addColorStop(0.62, '#b99b7c');
-      sky.addColorStop(1, '#5d4a3a');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
+  private drawFoliageCluster(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    r: number,
+    colors: FoliagePalette,
+    litDir: -1 | 1,
+  ): void {
+    // Soft shadow underside
+    ctx.fillStyle = colors.dark;
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.12, r * 0.96, 0, Math.PI * 2);
+    ctx.arc(cx - r * 0.55, cy + r * 0.2, r * 0.68, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.55, cy + r * 0.2, r * 0.68, 0, Math.PI * 2);
+    ctx.fill();
 
-      // Far canyon wall strata in soft warm haze
-      ctx.fillStyle = '#c4a482';
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.16);
-      ctx.lineTo(w * 0.28, h * 0.22);
-      ctx.lineTo(w * 0.44, h * 0.46);
-      ctx.lineTo(w * 0.58, h * 0.44);
-      ctx.lineTo(w * 0.76, h * 0.18);
-      ctx.lineTo(w, h * 0.14);
-      ctx.lineTo(w, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
+    // Main leafy volume
+    ctx.fillStyle = colors.mid;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2);
+    ctx.arc(cx - r * 0.52, cy + r * 0.08, r * 0.64, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.52, cy + r * 0.06, r * 0.64, 0, Math.PI * 2);
+    ctx.arc(cx + litDir * r * 0.22, cy - r * 0.34, r * 0.58, 0, Math.PI * 2);
+    ctx.fill();
 
-      // Left sunlit terracotta cliff face (layered architectural polygons)
-      ctx.fillStyle = '#b48256';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(w * 0.38, 0);
-      ctx.lineTo(w * 0.31, h * 0.22);
-      ctx.lineTo(w * 0.36, h * 0.48);
-      ctx.lineTo(w * 0.24, h * 0.72);
-      ctx.lineTo(w * 0.32, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // Left sunlit highlight ledge
-      ctx.fillStyle = '#d8ae82';
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.08);
-      ctx.lineTo(w * 0.26, h * 0.14);
-      ctx.lineTo(w * 0.21, h * 0.36);
-      ctx.lineTo(w * 0.29, h * 0.56);
-      ctx.lineTo(w * 0.14, h * 0.78);
-      ctx.lineTo(0, h * 0.72);
-      ctx.closePath();
-      ctx.fill();
-
-      // Left foreground shadow cliff spur
-      ctx.fillStyle = '#73533b';
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.42);
-      ctx.lineTo(w * 0.16, h * 0.54);
-      ctx.lineTo(w * 0.12, h * 0.82);
-      ctx.lineTo(w * 0.22, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // Right cooler weathered limestone cliff face
-      ctx.fillStyle = '#8b8378';
-      ctx.beginPath();
-      ctx.moveTo(w, 0);
-      ctx.lineTo(w * 0.64, 0);
-      ctx.lineTo(w * 0.69, h * 0.26);
-      ctx.lineTo(w * 0.63, h * 0.52);
-      ctx.lineTo(w * 0.73, h * 0.78);
-      ctx.lineTo(w * 0.66, h);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // Right shaded rock crags
-      ctx.fillStyle = '#655f57';
-      ctx.beginPath();
-      ctx.moveTo(w, h * 0.12);
-      ctx.lineTo(w * 0.77, h * 0.22);
-      ctx.lineTo(w * 0.82, h * 0.46);
-      ctx.lineTo(w * 0.72, h * 0.68);
-      ctx.lineTo(w * 0.84, h);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle sedimentary rock strata lines across both cliffs
-      ctx.strokeStyle = 'rgba(72, 52, 36, 0.22)';
-      ctx.lineWidth = 2;
-      for (let y = 90; y < h; y += 78) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w * 0.29, y + 14);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(w * 0.68, y - 10);
-        ctx.lineTo(w, y + 8);
-        ctx.stroke();
-      }
-
-      // Soft warm canyon mist rising seamlessly up the center valley
-      const mist = ctx.createLinearGradient(0, 0, 0, h);
-      mist.addColorStop(0, 'rgba(235, 220, 198, 0)');
-      mist.addColorStop(0.32, 'rgba(235, 220, 198, 0.2)');
-      mist.addColorStop(0.65, 'rgba(182, 152, 122, 0.14)');
-      mist.addColorStop(1, 'rgba(42, 32, 24, 0.56)');
-      ctx.fillStyle = mist;
-      ctx.fillRect(0, 0, w, h);
-
-      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(34, 26, 20, 0.36)', 'rgba(26, 19, 14, 0.52)');
-    }, 'medium');
+    // Sun-dappled crown highlight
+    ctx.fillStyle = colors.light;
+    ctx.beginPath();
+    ctx.arc(cx + litDir * r * 0.26, cy - r * 0.32, r * 0.52, 0, Math.PI * 2);
+    ctx.arc(cx + litDir * r * 0.58, cy - r * 0.05, r * 0.38, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   /**
-   * 2. 아찔한 빌딩숲 (15 ~ 30m) — architectural twilight towers flanking an urban canyon
+   * 1. 울창한 숲 (0 ~ 15m) — giant broadleaf canopy woodland with sunlit shafts & lush foliage
    */
-  private generateCitySkyscrapers(): HTMLCanvasElement {
+  private generateLushForest(): HTMLCanvasElement {
     return this.createSoftScene((ctx, w, h) => {
-      const rand = this.createRand(8821);
-
-      // Dusk sky-to-horizon gradient (warm peach horizon fading to slate blue zenith)
+      // Warm sunlit woodland daylight sky
       const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#364d68');
-      sky.addColorStop(0.28, '#6e8ba6');
-      sky.addColorStop(0.52, '#c8b4a0');
-      sky.addColorStop(0.75, '#46586e');
-      sky.addColorStop(1, '#1b2430');
+      sky.addColorStop(0, '#7ab59e');
+      sky.addColorStop(0.28, '#c6e2c4');
+      sky.addColorStop(0.55, '#8bb383');
+      sky.addColorStop(0.82, '#416948');
+      sky.addColorStop(1, '#1e3826');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, h);
 
-      // Distant misty skyline silhouette across center horizon
-      ctx.fillStyle = 'rgba(72, 92, 114, 0.55)';
-      const bgTowers = [
-        [150, 320, 44],
-        [204, 290, 52],
-        [268, 340, 46],
-        [324, 305, 56],
+      // Soft glowing woodland clearing behind trees
+      const glow = ctx.createRadialGradient(w * 0.5, h * 0.24, 15, w * 0.5, h * 0.3, w * 0.55);
+      glow.addColorStop(0, 'rgba(255, 251, 222, 0.55)');
+      glow.addColorStop(0.55, 'rgba(218, 238, 198, 0.18)');
+      glow.addColorStop(1, 'rgba(218, 238, 198, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h * 0.7);
+
+      // Distant misty woodland trees (tapered trunks topped with soft hazy canopies)
+      ctx.fillStyle = 'rgba(72, 108, 80, 0.36)';
+      const farTrunks: [number, number, number][] = [
+        [148, 255, 16],
+        [206, 285, 11],
+        [334, 278, 12],
+        [388, 248, 16],
       ];
-      for (const [bx, by, bw] of bgTowers) {
-        ctx.fillRect(bx, by, bw, h - by);
-      }
-
-      // Draw crisp architectural skyscrapers framing left & right flanks
-      const drawTower = (
-        x: number,
-        y: number,
-        bw: number,
-        sideShade: number,
-        bodyColor: string,
-        rimColor: string,
-        litChance: number,
-      ) => {
-        ctx.fillStyle = bodyColor;
-        ctx.fillRect(x, y, bw, h - y);
-
-        // Clean sunlit glass bevel edge
-        ctx.fillStyle = rimColor;
-        if (sideShade > 0) {
-          ctx.fillRect(x + bw - 14, y, 14, h - y);
-        } else {
-          ctx.fillRect(x, y, 14, h - y);
-        }
-
-        // Architectural horizontal floor mullions + selective glowing office strips
-        const floorH = 22;
-        for (let fy = y + 20; fy < h - 40; fy += floorH) {
-          ctx.fillStyle = 'rgba(18, 26, 38, 0.34)';
-          ctx.fillRect(x + 6, fy, bw - 12, 2);
-
-          if (rand() < litChance) {
-            const segW = (bw - 24) * (0.45 + rand() * 0.45);
-            const segX = x + 12 + rand() * Math.max(2, bw - 24 - segW);
-            ctx.fillStyle =
-              rand() < 0.72
-                ? 'rgba(255, 224, 166, 0.48)'
-                : 'rgba(184, 224, 250, 0.34)';
-            ctx.fillRect(segX, fy + 5, segW, 8);
-          }
-        }
-      };
-
-      // Midground towers
-      drawTower(88, 220, 108, 1, '#445870', 'rgba(222, 198, 174, 0.3)', 0.42);
-      drawTower(344, 195, 112, -1, '#3f536a', 'rgba(222, 198, 174, 0.28)', 0.42);
-
-      // Foreground flank towers creating dizzying drop between them
-      drawTower(-12, 85, 134, 1, '#283648', 'rgba(196, 212, 228, 0.25)', 0.5);
-      drawTower(418, 65, 134, -1, '#253344', 'rgba(196, 212, 228, 0.25)', 0.5);
-
-      // Subtle urban mist settling in the street canyon below
-      const fog = ctx.createLinearGradient(0, h * 0.48, 0, h);
-      fog.addColorStop(0, 'rgba(196, 206, 216, 0)');
-      fog.addColorStop(0.55, 'rgba(116, 138, 160, 0.22)');
-      fog.addColorStop(1, 'rgba(18, 24, 34, 0.72)');
-      ctx.fillStyle = fog;
-      ctx.fillRect(0, h * 0.48, w, h * 0.52);
-
-      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(20, 28, 40, 0.4)', 'rgba(14, 19, 28, 0.62)');
-    }, 'subtle');
-  }
-
-  /**
-   * 3. 망망대해 바다 (30 ~ 50m) — serene sunlit horizon & layered stylized ocean swells
-   */
-  private generateOcean(): HTMLCanvasElement {
-    return this.createSoftScene((ctx, w, h) => {
-      const horizonY = h * 0.26;
-
-      // Crisp maritime sky
-      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-      sky.addColorStop(0, '#5a9ec6');
-      sky.addColorStop(0.65, '#9cd0e6');
-      sky.addColorStop(1, '#dff2f6');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, horizonY + 4);
-
-      // Deep ocean base below horizon
-      const sea = ctx.createLinearGradient(0, horizonY, 0, h);
-      sea.addColorStop(0, '#4ea9c7');
-      sea.addColorStop(0.32, '#247da0');
-      sea.addColorStop(0.7, '#165375');
-      sea.addColorStop(1, '#0d324c');
-      ctx.fillStyle = sea;
-      ctx.fillRect(0, horizonY, w, h - horizonY);
-
-      // Soft sunlit shimmer glow across center sea (no hard trapezoid edges)
-      const sunGlow = ctx.createRadialGradient(
-        w * 0.5,
-        horizonY + 18,
-        12,
-        w * 0.5,
-        horizonY + 120,
-        w * 0.52,
-      );
-      sunGlow.addColorStop(0, 'rgba(255, 250, 226, 0.42)');
-      sunGlow.addColorStop(0.45, 'rgba(210, 244, 252, 0.16)');
-      sunGlow.addColorStop(1, 'rgba(210, 244, 252, 0)');
-      ctx.fillStyle = sunGlow;
-      ctx.fillRect(0, horizonY, w, h - horizonY);
-
-      // 7 clean layered sinusoidal wave bands (increasing amplitude with perspective)
-      const waveBands = 7;
-      for (let i = 0; i < waveBands; i++) {
-        const t = i / (waveBands - 1);
-        const baseY = horizonY + 38 + Math.pow(t, 1.38) * (h - horizonY - 80);
-        const amp = 4 + t * 13;
-        const freq = 0.015 - t * 0.004;
-        const phase = i * 1.45;
-
-        ctx.fillStyle = `rgba(11, 52, 79, ${(0.16 + t * 0.24).toFixed(2)})`;
+      for (const [tx, ty, tw] of farTrunks) {
         ctx.beginPath();
-        ctx.moveTo(0, h);
-        for (let x = 0; x <= w; x += 12) {
-          const y = baseY + Math.sin(x * freq + phase) * amp + Math.cos(x * freq * 0.5 - i) * (amp * 0.45);
-          ctx.lineTo(x, y);
-        }
-        ctx.lineTo(w, h);
+        ctx.moveTo(tx - tw * 0.65, h);
+        ctx.lineTo(tx - tw * 0.35, ty);
+        ctx.lineTo(tx + tw * 0.35, ty);
+        ctx.lineTo(tx + tw * 0.65, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const farLeaf: FoliagePalette = { dark: '#5e8c68', mid: '#76a67b', light: '#9dc691' };
+      this.drawFoliageCluster(ctx, 148, 245, 56, farLeaf, 1);
+      this.drawFoliageCluster(ctx, 206, 272, 42, farLeaf, 1);
+      this.drawFoliageCluster(ctx, 334, 266, 44, farLeaf, -1);
+      this.drawFoliageCluster(ctx, 388, 238, 58, farLeaf, -1);
+      this.drawFoliageCluster(
+        ctx,
+        275,
+        760,
+        88,
+        { dark: '#365e41', mid: '#48754e', light: '#699962' },
+        1,
+      );
+
+      // Two diagonal shafts of dappled forest sunlight
+      const drawBeam = (x1: number, x2: number, bx1: number, bx2: number, alpha: number) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h * 0.82);
+        g.addColorStop(0, `rgba(255, 252, 214, ${alpha})`);
+        g.addColorStop(0.7, `rgba(232, 248, 200, ${alpha * 0.4})`);
+        g.addColorStop(1, 'rgba(232, 248, 200, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(x1, 0);
+        ctx.lineTo(x2, 0);
+        ctx.lineTo(bx2, h * 0.82);
+        ctx.lineTo(bx1, h * 0.82);
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawBeam(w * 0.24, w * 0.4, w * 0.56, w * 0.76, 0.2);
+      drawBeam(w * 0.46, w * 0.56, w * 0.74, w * 0.88, 0.14);
+
+      // Midground & foreground flanking broadleaf trees with graceful trunks & branches
+      const drawBroadleafTree = (
+        tx: number,
+        topY: number,
+        trunkW: number,
+        dir: -1 | 1,
+        barkColor: string,
+        barkLit: string,
+        leafPalette: FoliagePalette,
+      ) => {
+        ctx.fillStyle = barkColor;
+        ctx.beginPath();
+        ctx.moveTo(tx - trunkW * 0.55, h);
+        ctx.quadraticCurveTo(tx - trunkW * 0.2 + dir * 10, h * 0.5, tx - trunkW * 0.34, topY);
+        ctx.lineTo(tx + trunkW * 0.34, topY);
+        ctx.quadraticCurveTo(tx + trunkW * 0.35 + dir * 10, h * 0.5, tx + trunkW * 0.65, h);
         ctx.closePath();
         ctx.fill();
 
-        // Delicate sunlit foam crest along the wave ridge
-        ctx.strokeStyle = `rgba(226, 248, 255, ${(0.18 + t * 0.22).toFixed(2)})`;
-        ctx.lineWidth = 1.6 + t * 1.8;
+        // Sunlit inner bark highlight
+        ctx.fillStyle = barkLit;
         ctx.beginPath();
-        for (let x = 0; x <= w; x += 12) {
-          const y = baseY + Math.sin(x * freq + phase) * amp + Math.cos(x * freq * 0.5 - i) * (amp * 0.45);
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
+        ctx.moveTo(tx + dir * trunkW * 0.12, h);
+        ctx.quadraticCurveTo(tx + dir * trunkW * 0.22 + dir * 10, h * 0.5, tx + dir * trunkW * 0.14, topY);
+        ctx.lineTo(tx + dir * trunkW * 0.34, topY);
+        ctx.quadraticCurveTo(tx + dir * trunkW * 0.36 + dir * 10, h * 0.5, tx + dir * trunkW * 0.56, h);
+        ctx.closePath();
+        ctx.fill();
 
-      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(18, 46, 68, 0.34)', 'rgba(8, 24, 40, 0.5)');
-    }, 'subtle');
-  }
-
-  /**
-   * 4. 용암 흐르는 계곡 (50 ~ 70m) — jagged obsidian gorge & glowing fractured magma veins
-   */
-  private generateLavaVolcano(): HTMLCanvasElement {
-    return this.createSoftScene((ctx, w, h) => {
-      // Smoky ember sky to incandescent caldera floor
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#221719');
-      bg.addColorStop(0.35, '#3b1c18');
-      bg.addColorStop(0.75, '#591e12');
-      bg.addColorStop(1, '#2c0d08');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      // Cooled volcanic floor with crisp fractured glowing magma channels
-      const drawCrack = (pts: [number, number][], coreW: number) => {
-        const trace = () => {
-          ctx.beginPath();
-          pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-        };
+        // Major reaching branches tucked into foliage crowns
+        ctx.strokeStyle = barkColor;
+        ctx.lineWidth = trunkW * 0.34;
         ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        ctx.strokeStyle = 'rgba(232, 62, 16, 0.34)';
-        ctx.lineWidth = coreW * 5.2;
-        trace();
+        ctx.beginPath();
+        ctx.moveTo(tx, topY + 130);
+        ctx.quadraticCurveTo(tx + dir * 56, topY + 86, tx + dir * 96, topY + 55);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255, 118, 24, 0.72)';
-        ctx.lineWidth = coreW * 2.2;
-        trace();
+        ctx.lineWidth = trunkW * 0.26;
+        ctx.beginPath();
+        ctx.moveTo(tx, topY + 340);
+        ctx.quadraticCurveTo(tx + dir * 48, topY + 305, tx + dir * 78, topY + 286);
         ctx.stroke();
 
-        ctx.strokeStyle = '#ffdf78';
-        ctx.lineWidth = coreW;
-        trace();
-        ctx.stroke();
+        // Lush multi-lobe foliage crowns
+        this.drawFoliageCluster(ctx, tx + dir * 78, topY + 46, 54, leafPalette, dir);
+        this.drawFoliageCluster(ctx, tx + dir * 16, topY + 10, 68, leafPalette, dir);
+        this.drawFoliageCluster(ctx, tx + dir * 68, topY + 275, 44, leafPalette, dir);
       };
 
-      // Main angular lava river winding down center canyon
-      drawCrack(
-        [
-          [w * 0.5, h * 0.14],
-          [w * 0.44, h * 0.28],
-          [w * 0.55, h * 0.43],
-          [w * 0.42, h * 0.62],
-          [w * 0.54, h * 0.8],
-          [w * 0.46, h + 12],
-        ],
-        10,
-      );
-      // Tributary magma fissures
-      drawCrack(
-        [
-          [w * 0.28, h * 0.34],
-          [w * 0.4, h * 0.44],
-          [w * 0.55, h * 0.43],
-        ],
-        4.5,
-      );
-      drawCrack(
-        [
-          [w * 0.74, h * 0.52],
-          [w * 0.58, h * 0.63],
-          [w * 0.42, h * 0.62],
-        ],
-        5,
-      );
-      drawCrack(
-        [
-          [w * 0.24, h * 0.78],
-          [w * 0.38, h * 0.84],
-          [w * 0.54, h * 0.8],
-        ],
-        5.5,
-      );
+      const midLeaf: FoliagePalette = { dark: '#2d5736', mid: '#457a49', light: '#79ab62' };
+      drawBroadleafTree(112, 220, 32, 1, '#584231', '#785d46', midLeaf);
+      drawBroadleafTree(428, 200, 34, -1, '#523e2e', '#725842', midLeaf);
 
-      // Sharp jagged obsidian cliffs flanking left and right
-      ctx.fillStyle = '#1b1416';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(w * 0.36, 0);
-      ctx.lineTo(w * 0.28, h * 0.24);
-      ctx.lineTo(w * 0.34, h * 0.52);
-      ctx.lineTo(w * 0.22, h * 0.76);
-      ctx.lineTo(w * 0.3, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
+      const fgLeaf: FoliagePalette = { dark: '#1e3f27', mid: '#32633b', light: '#5c9152' };
+      drawBroadleafTree(26, 70, 66, 1, '#3e2c20', '#5e4532', fgLeaf);
+      drawBroadleafTree(514, 55, 68, -1, '#3b2a1e', '#5a4230', fgLeaf);
 
-      ctx.beginPath();
-      ctx.moveTo(w, 0);
-      ctx.lineTo(w * 0.64, 0);
-      ctx.lineTo(w * 0.72, h * 0.28);
-      ctx.lineTo(w * 0.65, h * 0.56);
-      ctx.lineTo(w * 0.76, h * 0.78);
-      ctx.lineTo(w * 0.68, h);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
+      // Lower mossy forest bushes along flanks
+      const bushLeaf: FoliagePalette = { dark: '#1b3a24', mid: '#2f5c36', light: '#54854c' };
+      this.drawFoliageCluster(ctx, 56, 865, 58, bushLeaf, 1);
+      this.drawFoliageCluster(ctx, 128, 920, 44, bushLeaf, 1);
+      this.drawFoliageCluster(ctx, 484, 870, 58, bushLeaf, -1);
+      this.drawFoliageCluster(ctx, 412, 925, 44, bushLeaf, -1);
 
-      // Warm rim reflection of magma on inner obsidian cliff bevels
-      ctx.strokeStyle = 'rgba(255, 114, 42, 0.45)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.36, 0);
-      ctx.lineTo(w * 0.28, h * 0.24);
-      ctx.lineTo(w * 0.34, h * 0.52);
-      ctx.lineTo(w * 0.22, h * 0.76);
-      ctx.lineTo(w * 0.3, h);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(w * 0.64, 0);
-      ctx.lineTo(w * 0.72, h * 0.28);
-      ctx.lineTo(w * 0.65, h * 0.56);
-      ctx.lineTo(w * 0.76, h * 0.78);
-      ctx.lineTo(w * 0.68, h);
-      ctx.stroke();
-
-      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(18, 10, 10, 0.46)', 'rgba(24, 6, 4, 0.42)');
+      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(18, 36, 24, 0.36)', 'rgba(14, 28, 18, 0.54)');
     }, 'subtle');
   }
 
   /**
-   * 5. 악어 떼 늪지대 (70 ~ 95m) — quiet emerald mist, jungle banks, lily pads & clear swamp water
+   * 2. 악어 떼 늪지대 (15 ~ 30m) — quiet emerald mist, jungle banks, lily pads & clear swamp water
    */
   private generateCrocodileSwamp(): HTMLCanvasElement {
     return this.createSoftScene((ctx, w, h) => {
@@ -662,13 +449,657 @@ export class CanyonBackground {
   }
 
   /**
-   * 6. 은하수 우주 외줄 (95m+) — serene editorial deep space with crisp Earth horizon limb & stars
+   * 3. 모래바람 사막 (30 ~ 45m) — Giza pyramids, Sphinx silhouette, sweeping S-curve dunes & sand wind
+   */
+  private generateDesert(): HTMLCanvasElement {
+    return this.createSoftScene((ctx, w, h) => {
+      const horizonY = h * 0.38;
+
+      // Sun-baked Sahara golden sky
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 30);
+      sky.addColorStop(0, '#b57445');
+      sky.addColorStop(0.45, '#dfa164');
+      sky.addColorStop(0.82, '#f2cc92');
+      sky.addColorStop(1, '#f7dfb4');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, horizonY + 30);
+
+      // Warm hazy desert sun halo
+      const sunX = w * 0.72;
+      const sunY = h * 0.19;
+      const sunHalo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 150);
+      sunHalo.addColorStop(0, 'rgba(255, 248, 222, 0.85)');
+      sunHalo.addColorStop(0.32, 'rgba(255, 224, 156, 0.36)');
+      sunHalo.addColorStop(1, 'rgba(255, 224, 156, 0)');
+      ctx.fillStyle = sunHalo;
+      ctx.fillRect(0, 0, w, horizonY + 20);
+
+      ctx.fillStyle = 'rgba(255, 250, 232, 0.82)';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant soft desert haze ridge
+      ctx.fillStyle = '#e0b074';
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY);
+      ctx.quadraticCurveTo(w * 0.3, horizonY - 22, w * 0.6, horizonY - 6);
+      ctx.quadraticCurveTo(w * 0.85, horizonY - 18, w, horizonY - 4);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Iconic Pyramids with crisp sunlit vs shaded faces
+      const drawPyramid = (
+        apexX: number,
+        apexY: number,
+        baseY: number,
+        leftW: number,
+        rightW: number,
+        litColor: string,
+        shadeColor: string,
+        ridgeOffset: number,
+      ) => {
+        ctx.fillStyle = litColor;
+        ctx.beginPath();
+        ctx.moveTo(apexX, apexY);
+        ctx.lineTo(apexX + rightW, baseY);
+        ctx.lineTo(apexX + ridgeOffset, baseY + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = shadeColor;
+        ctx.beginPath();
+        ctx.moveTo(apexX, apexY);
+        ctx.lineTo(apexX - leftW, baseY);
+        ctx.lineTo(apexX + ridgeOffset, baseY + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle stone-course horizontal bands
+        ctx.strokeStyle = 'rgba(116, 68, 34, 0.16)';
+        ctx.lineWidth = 1.2;
+        const rows = 7;
+        for (let i = 1; i < rows; i++) {
+          const t = i / rows;
+          const y = apexY + (baseY - apexY) * t;
+          ctx.beginPath();
+          ctx.moveTo(apexX - leftW * t, y);
+          ctx.lineTo(apexX + ridgeOffset * t, y + 6 * t);
+          ctx.lineTo(apexX + rightW * t, y);
+          ctx.stroke();
+        }
+      };
+
+      drawPyramid(w * 0.36, horizonY - 56, horizonY + 14, 62, 54, '#e5b87c', '#ba824d', -6);
+      drawPyramid(w * 0.19, horizonY - 102, horizonY + 28, 108, 104, '#e8bc7d', '#ad723f', -10);
+      drawPyramid(w * 0.84, horizonY - 46, horizonY + 14, 48, 52, '#e2b275', '#b57b47', -4);
+
+      // Warm sand-mist veil across pyramid bases
+      const pyrMist = ctx.createLinearGradient(0, horizonY - 12, 0, horizonY + 60);
+      pyrMist.addColorStop(0, 'rgba(246, 214, 162, 0)');
+      pyrMist.addColorStop(0.6, 'rgba(246, 214, 162, 0.32)');
+      pyrMist.addColorStop(1, 'rgba(246, 214, 162, 0)');
+      ctx.fillStyle = pyrMist;
+      ctx.fillRect(0, horizonY - 12, w, 72);
+
+      // Midground sweeping sand dune #1
+      ctx.fillStyle = '#d99e5b';
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.44);
+      ctx.bezierCurveTo(w * 0.24, h * 0.38, w * 0.48, h * 0.47, w * 0.72, h * 0.42);
+      ctx.quadraticCurveTo(w * 0.88, h * 0.39, w, h * 0.44);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stylized Sphinx perched on right-midground sandstone plateau
+      ctx.save();
+      ctx.translate(w * 0.77, h * 0.465);
+      ctx.fillStyle = '#a86b3a';
+      ctx.beginPath();
+      ctx.moveTo(-58, 16);
+      ctx.lineTo(-26, 8);
+      ctx.lineTo(-16, -24);
+      ctx.lineTo(-26, -34);
+      ctx.quadraticCurveTo(-24, -52, -10, -54);
+      ctx.lineTo(6, -50);
+      ctx.lineTo(14, -26);
+      ctx.quadraticCurveTo(36, -22, 54, -8);
+      ctx.lineTo(62, 16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#dca362';
+      ctx.beginPath();
+      ctx.moveTo(-10, -54);
+      ctx.lineTo(6, -50);
+      ctx.lineTo(14, -26);
+      ctx.quadraticCurveTo(36, -22, 54, -8);
+      ctx.lineTo(62, 16);
+      ctx.lineTo(26, 16);
+      ctx.lineTo(4, -22);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(92, 52, 24, 0.35)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-21, -40);
+      ctx.lineTo(6, -38);
+      ctx.moveTo(-19, -33);
+      ctx.lineTo(10, -31);
+      ctx.stroke();
+      ctx.restore();
+
+      // Layered sweeping S-curve sand dunes with crisp sunlit vs shaded ridges
+      const drawDune = (
+        yLeft: number,
+        yPeak: number,
+        yRight: number,
+        peakX: number,
+        litHex: string,
+        shadeHex: string,
+      ) => {
+        ctx.fillStyle = litHex;
+        ctx.beginPath();
+        ctx.moveTo(0, yLeft);
+        ctx.quadraticCurveTo(peakX * 0.55, yLeft - 14, peakX, yPeak);
+        ctx.quadraticCurveTo(peakX + (w - peakX) * 0.45, yPeak + 24, w, yRight);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = shadeHex;
+        ctx.beginPath();
+        ctx.moveTo(peakX, yPeak);
+        ctx.quadraticCurveTo(peakX - 42, yPeak + 65, peakX - 110, yPeak + 165);
+        ctx.lineTo(0, yPeak + 190);
+        ctx.lineTo(0, yLeft);
+        ctx.quadraticCurveTo(peakX * 0.55, yLeft - 14, peakX, yPeak);
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      drawDune(h * 0.56, h * 0.5, h * 0.59, w * 0.34, '#d99a54', '#b47238');
+      drawDune(h * 0.67, h * 0.61, h * 0.69, w * 0.7, '#c88442', '#9e5e2c');
+      drawDune(h * 0.8, h * 0.74, h * 0.84, w * 0.28, '#b56e35', '#7f4520');
+
+      // Foreground deep desert dune shadow base
+      ctx.fillStyle = '#5c3018';
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.88);
+      ctx.quadraticCurveTo(w * 0.52, h * 0.82, w, h * 0.91);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle desert palm tucked at bottom-left corner for scale
+      ctx.save();
+      ctx.translate(34, h * 0.89);
+      ctx.strokeStyle = '#5a351c';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 50);
+      ctx.quadraticCurveTo(14, -10, 26, -64);
+      ctx.stroke();
+
+      ctx.fillStyle = '#4e542a';
+      const fronds = [-2.5, -1.7, -0.8, 0.1, 0.9];
+      for (const a of fronds) {
+        ctx.beginPath();
+        ctx.moveTo(26, -64);
+        ctx.quadraticCurveTo(
+          26 + Math.cos(a) * 26,
+          -64 + Math.sin(a) * 18 - 10,
+          26 + Math.cos(a) * 46,
+          -64 + Math.sin(a) * 24 + 8,
+        );
+        ctx.quadraticCurveTo(26 + Math.cos(a) * 24, -64 + Math.sin(a) * 18, 26, -64);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(66, 36, 16, 0.28)', 'rgba(42, 20, 8, 0.48)');
+    }, 'subtle');
+  }
+
+  /**
+   * 4. 망망대해 바다 (45 ~ 60m) — serene sunlit horizon, soft clouds & layered stylized ocean swells
+   */
+  private generateOcean(): HTMLCanvasElement {
+    return this.createSoftScene((ctx, w, h) => {
+      const horizonY = h * 0.26;
+
+      // Crisp maritime sky
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+      sky.addColorStop(0, '#5a9ec6');
+      sky.addColorStop(0.65, '#9cd0e6');
+      sky.addColorStop(1, '#dff2f6');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, horizonY + 4);
+
+      // Soft distant maritime clouds on upper flanks
+      ctx.fillStyle = 'rgba(250, 253, 255, 0.42)';
+      const drawCloud = (cx: number, cy: number, s: number) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 22 * s, cy + 4 * s, 18 * s, 0, Math.PI * 2);
+        ctx.arc(cx - 22 * s, cy + 5 * s, 16 * s, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawCloud(88, 128, 1.1);
+      drawCloud(448, 152, 0.95);
+
+      // Deep ocean base below horizon
+      const sea = ctx.createLinearGradient(0, horizonY, 0, h);
+      sea.addColorStop(0, '#4ea9c7');
+      sea.addColorStop(0.32, '#247da0');
+      sea.addColorStop(0.7, '#165375');
+      sea.addColorStop(1, '#0d324c');
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      // Soft sunlit shimmer glow across center sea
+      const sunGlow = ctx.createRadialGradient(
+        w * 0.5,
+        horizonY + 18,
+        12,
+        w * 0.5,
+        horizonY + 120,
+        w * 0.52,
+      );
+      sunGlow.addColorStop(0, 'rgba(255, 250, 226, 0.42)');
+      sunGlow.addColorStop(0.45, 'rgba(210, 244, 252, 0.16)');
+      sunGlow.addColorStop(1, 'rgba(210, 244, 252, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      // 7 clean layered sinusoidal wave bands (increasing amplitude with perspective)
+      const waveBands = 7;
+      for (let i = 0; i < waveBands; i++) {
+        const t = i / (waveBands - 1);
+        const baseY = horizonY + 38 + Math.pow(t, 1.38) * (h - horizonY - 80);
+        const amp = 4 + t * 13;
+        const freq = 0.015 - t * 0.004;
+        const phase = i * 1.45;
+
+        ctx.fillStyle = `rgba(11, 52, 79, ${(0.16 + t * 0.24).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 12) {
+          const y =
+            baseY +
+            Math.sin(x * freq + phase) * amp +
+            Math.cos(x * freq * 0.5 - i) * (amp * 0.45);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Delicate sunlit foam crest along the wave ridge
+        ctx.strokeStyle = `rgba(226, 248, 255, ${(0.18 + t * 0.22).toFixed(2)})`;
+        ctx.lineWidth = 1.6 + t * 1.8;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 12) {
+          const y =
+            baseY +
+            Math.sin(x * freq + phase) * amp +
+            Math.cos(x * freq * 0.5 - i) * (amp * 0.45);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(18, 46, 68, 0.34)', 'rgba(8, 24, 40, 0.5)');
+    }, 'subtle');
+  }
+
+  /**
+   * 5. 아찔한 빌딩숲 (60 ~ 75m) — architectural twilight towers flanking an urban canyon
+   */
+  private generateCitySkyscrapers(): HTMLCanvasElement {
+    return this.createSoftScene((ctx, w, h) => {
+      const rand = this.createRand(8821);
+
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#364d68');
+      sky.addColorStop(0.28, '#6e8ba6');
+      sky.addColorStop(0.52, '#c8b4a0');
+      sky.addColorStop(0.75, '#46586e');
+      sky.addColorStop(1, '#1b2430');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = 'rgba(72, 92, 114, 0.55)';
+      const bgTowers = [
+        [150, 320, 44],
+        [204, 290, 52],
+        [268, 340, 46],
+        [324, 305, 56],
+      ];
+      for (const [bx, by, bw] of bgTowers) {
+        ctx.fillRect(bx, by, bw, h - by);
+      }
+
+      const drawTower = (
+        x: number,
+        y: number,
+        bw: number,
+        sideShade: number,
+        bodyColor: string,
+        rimColor: string,
+        litChance: number,
+      ) => {
+        ctx.fillStyle = bodyColor;
+        ctx.fillRect(x, y, bw, h - y);
+
+        ctx.fillStyle = rimColor;
+        if (sideShade > 0) {
+          ctx.fillRect(x + bw - 14, y, 14, h - y);
+        } else {
+          ctx.fillRect(x, y, 14, h - y);
+        }
+
+        const floorH = 22;
+        for (let fy = y + 20; fy < h - 40; fy += floorH) {
+          ctx.fillStyle = 'rgba(18, 26, 38, 0.34)';
+          ctx.fillRect(x + 6, fy, bw - 12, 2);
+
+          if (rand() < litChance) {
+            const segW = (bw - 24) * (0.45 + rand() * 0.45);
+            const segX = x + 12 + rand() * Math.max(2, bw - 24 - segW);
+            ctx.fillStyle =
+              rand() < 0.72 ? 'rgba(255, 224, 166, 0.48)' : 'rgba(184, 224, 250, 0.34)';
+            ctx.fillRect(segX, fy + 5, segW, 8);
+          }
+        }
+      };
+
+      drawTower(88, 220, 108, 1, '#445870', 'rgba(222, 198, 174, 0.3)', 0.42);
+      drawTower(344, 195, 112, -1, '#3f536a', 'rgba(222, 198, 174, 0.28)', 0.42);
+      drawTower(-12, 85, 134, 1, '#283648', 'rgba(196, 212, 228, 0.25)', 0.5);
+      drawTower(418, 65, 134, -1, '#253344', 'rgba(196, 212, 228, 0.25)', 0.5);
+
+      const fog = ctx.createLinearGradient(0, h * 0.48, 0, h);
+      fog.addColorStop(0, 'rgba(196, 206, 216, 0)');
+      fog.addColorStop(0.55, 'rgba(116, 138, 160, 0.22)');
+      fog.addColorStop(1, 'rgba(18, 24, 34, 0.72)');
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, h * 0.48, w, h * 0.52);
+
+      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(20, 28, 40, 0.4)', 'rgba(14, 19, 28, 0.62)');
+    }, 'subtle');
+  }
+
+  /**
+   * 6. 붉은 용암 협곡 (75 ~ 95m) — vivid horizontal crimson magma rivers flowing across dark basalt gorge
+   */
+  private generateLavaVolcano(): HTMLCanvasElement {
+    return this.createSoftScene((ctx, w, h) => {
+      const horizonY = h * 0.3;
+
+      // Smoky dark crimson volcanic sky
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 24);
+      sky.addColorStop(0, '#140b0e');
+      sky.addColorStop(0.5, '#331214');
+      sky.addColorStop(0.88, '#661d14');
+      sky.addColorStop(1, '#8c2814');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, horizonY + 24);
+
+      // Soft volcanic ash plume rising from upper-left peak
+      const plume = ctx.createRadialGradient(
+        w * 0.22,
+        horizonY - 110,
+        10,
+        w * 0.27,
+        horizonY - 95,
+        130,
+      );
+      plume.addColorStop(0, 'rgba(38, 22, 24, 0.72)');
+      plume.addColorStop(0.55, 'rgba(78, 30, 24, 0.32)');
+      plume.addColorStop(1, 'rgba(78, 30, 24, 0)');
+      ctx.fillStyle = plume;
+      ctx.fillRect(0, 0, w, horizonY);
+
+      // Distant jagged obsidian volcano silhouettes along horizon
+      ctx.fillStyle = '#201113';
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + 12);
+      ctx.lineTo(w * 0.14, horizonY - 82);
+      ctx.lineTo(w * 0.25, horizonY - 82);
+      ctx.lineTo(w * 0.43, horizonY - 8);
+      ctx.lineTo(w * 0.68, horizonY - 38);
+      ctx.lineTo(w * 0.82, horizonY - 62);
+      ctx.lineTo(w * 0.88, horizonY - 62);
+      ctx.lineTo(w, horizonY - 10);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Warm red crater glow on left volcano
+      const craterGlow = ctx.createRadialGradient(
+        w * 0.195,
+        horizonY - 84,
+        3,
+        w * 0.195,
+        horizonY - 84,
+        52,
+      );
+      craterGlow.addColorStop(0, 'rgba(255, 165, 66, 0.82)');
+      craterGlow.addColorStop(0.45, 'rgba(224, 46, 18, 0.42)');
+      craterGlow.addColorStop(1, 'rgba(224, 46, 18, 0)');
+      ctx.fillStyle = craterGlow;
+      ctx.fillRect(0, horizonY - 140, w * 0.45, 120);
+
+      // Dark volcanic basalt floor base so horizontal red lava rivers pop unmistakably
+      const rockBase = ctx.createLinearGradient(0, horizonY, 0, h);
+      rockBase.addColorStop(0, '#2a1517');
+      rockBase.addColorStop(0.35, '#1e1012');
+      rockBase.addColorStop(0.75, '#180c0e');
+      rockBase.addColorStop(1, '#110809');
+      ctx.fillStyle = rockBase;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      const drawHorizontalRedRiver = (
+        topPts: [number, number][],
+        botPts: [number, number][],
+        glowSpread: number,
+      ) => {
+        ctx.save();
+        // Outer red heat glow on surrounding dark rock banks
+        ctx.beginPath();
+        topPts.forEach(([x, y], i) =>
+          i === 0 ? ctx.moveTo(x, y - glowSpread) : ctx.lineTo(x, y - glowSpread),
+        );
+        for (let i = botPts.length - 1; i >= 0; i--) {
+          ctx.lineTo(botPts[i][0], botPts[i][1] + glowSpread);
+        }
+        ctx.closePath();
+
+        const minY = Math.min(...topPts.map((p) => p[1])) - glowSpread;
+        const maxY = Math.max(...botPts.map((p) => p[1])) + glowSpread;
+        const outerG = ctx.createLinearGradient(0, minY, 0, maxY);
+        outerG.addColorStop(0, 'rgba(210, 32, 12, 0)');
+        outerG.addColorStop(0.28, 'rgba(210, 38, 12, 0.48)');
+        outerG.addColorStop(0.72, 'rgba(210, 38, 12, 0.48)');
+        outerG.addColorStop(1, 'rgba(210, 32, 12, 0)');
+        ctx.fillStyle = outerG;
+        ctx.fill();
+
+        // Vivid crimson-red & molten orange river channel body
+        ctx.beginPath();
+        topPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        for (let i = botPts.length - 1; i >= 0; i--) {
+          ctx.lineTo(botPts[i][0], botPts[i][1]);
+        }
+        ctx.closePath();
+
+        const riverMinY = Math.min(...topPts.map((p) => p[1]));
+        const riverMaxY = Math.max(...botPts.map((p) => p[1]));
+        const fillG = ctx.createLinearGradient(0, riverMinY, 0, riverMaxY);
+        fillG.addColorStop(0, '#9e1408');
+        fillG.addColorStop(0.16, '#db240d');
+        fillG.addColorStop(0.45, '#f24312');
+        fillG.addColorStop(0.62, '#ff6d1c');
+        fillG.addColorStop(0.84, '#d9220c');
+        fillG.addColorStop(1, '#8c1208');
+        ctx.fillStyle = fillG;
+        ctx.fill();
+
+        // Clip inside river to paint flowing horizontal magma veins
+        ctx.clip();
+        const midY = (riverMinY + riverMaxY) * 0.5;
+        const spanH = riverMaxY - riverMinY;
+
+        ctx.strokeStyle = 'rgba(128, 12, 6, 0.48)';
+        ctx.lineWidth = spanH * 0.14;
+        for (let k = -1; k <= 1; k += 2) {
+          ctx.beginPath();
+          for (let x = -10; x <= w + 10; x += 20) {
+            const yy = midY + k * spanH * 0.24 + Math.sin(x * 0.015 + k) * (spanH * 0.08);
+            if (x === -10) ctx.moveTo(x, yy);
+            else ctx.lineTo(x, yy);
+          }
+          ctx.stroke();
+        }
+
+        const veins = [
+          { off: -0.14, lw: spanH * 0.09, col: 'rgba(255, 138, 34, 0.78)', ph: 0.3 },
+          { off: 0.03, lw: spanH * 0.11, col: 'rgba(255, 198, 72, 0.85)', ph: 1.7 },
+          { off: 0.18, lw: spanH * 0.06, col: 'rgba(255, 124, 28, 0.72)', ph: 3.0 },
+        ];
+        for (const v of veins) {
+          ctx.strokeStyle = v.col;
+          ctx.lineWidth = Math.max(2, v.lw);
+          ctx.beginPath();
+          for (let x = -10; x <= w + 10; x += 18) {
+            const yy = midY + v.off * spanH + Math.sin(x * 0.013 + v.ph) * (spanH * 0.07);
+            if (x === -10) ctx.moveTo(x, yy);
+            else ctx.lineTo(x, yy);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Crisp rim reflection along upper & lower basalt banks
+        ctx.strokeStyle = 'rgba(255, 108, 36, 0.65)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        topPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        ctx.stroke();
+        ctx.beginPath();
+        botPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        ctx.stroke();
+      };
+
+      // 1. Far secondary horizontal red lava channel
+      drawHorizontalRedRiver(
+        [
+          [0, h * 0.39],
+          [w * 0.28, h * 0.375],
+          [w * 0.56, h * 0.4],
+          [w * 0.82, h * 0.382],
+          [w, h * 0.395],
+        ],
+        [
+          [0, h * 0.435],
+          [w * 0.28, h * 0.422],
+          [w * 0.56, h * 0.448],
+          [w * 0.82, h * 0.43],
+          [w, h * 0.442],
+        ],
+        18,
+      );
+
+      // 2. Hero wide horizontal red lava river flowing left -> right beneath the rope
+      drawHorizontalRedRiver(
+        [
+          [0, h * 0.565],
+          [w * 0.22, h * 0.545],
+          [w * 0.5, h * 0.575],
+          [w * 0.78, h * 0.548],
+          [w, h * 0.568],
+        ],
+        [
+          [0, h * 0.775],
+          [w * 0.25, h * 0.752],
+          [w * 0.54, h * 0.788],
+          [w * 0.8, h * 0.758],
+          [w, h * 0.782],
+        ],
+        34,
+      );
+
+      // 3. Narrow glowing red horizontal fissure near foreground bottom
+      drawHorizontalRedRiver(
+        [
+          [0, h * 0.885],
+          [w * 0.35, h * 0.872],
+          [w * 0.7, h * 0.896],
+          [w, h * 0.88],
+        ],
+        [
+          [0, h * 0.916],
+          [w * 0.35, h * 0.904],
+          [w * 0.7, h * 0.928],
+          [w, h * 0.912],
+        ],
+        14,
+      );
+
+      // Elongated dark basalt crust islands aligned horizontally along the main red river
+      const drawCrust = (cx: number, cy: number, rx: number, ry: number) => {
+        ctx.strokeStyle = 'rgba(255, 118, 32, 0.75)';
+        ctx.lineWidth = 2.5;
+        ctx.fillStyle = '#241112';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, -0.03, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      };
+      drawCrust(w * 0.18, h * 0.645, 36, 9);
+      drawCrust(w * 0.74, h * 0.688, 44, 10);
+      drawCrust(w * 0.46, h * 0.618, 28, 7);
+
+      // Subtle dark volcanic rock ridges framing far left & right edges
+      ctx.fillStyle = '#140a0c';
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.22);
+      ctx.lineTo(w * 0.11, h * 0.34);
+      ctx.lineTo(w * 0.08, h * 0.54);
+      ctx.lineTo(0, h * 0.56);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(w, h * 0.2);
+      ctx.lineTo(w * 0.89, h * 0.33);
+      ctx.lineTo(w * 0.92, h * 0.53);
+      ctx.lineTo(w, h * 0.55);
+      ctx.closePath();
+      ctx.fill();
+
+      this.applyVerticalAtmosphere(ctx, w, h, 'rgba(14, 6, 8, 0.42)', 'rgba(18, 4, 4, 0.48)');
+    }, 'subtle');
+  }
+
+  /**
+   * 7. 은하수 우주 외줄 (95m+) — serene editorial deep space with crisp Earth horizon limb & stars
    */
   private generateOuterSpace(): HTMLCanvasElement {
     return this.createSoftScene((ctx, w, h) => {
       const rand = this.createRand(9991);
 
-      // Quiet deep cosmic midnight sky (zero gaudy neon blob stamps!)
       const bg = ctx.createLinearGradient(0, 0, 0, h);
       bg.addColorStop(0, '#070a14');
       bg.addColorStop(0.55, '#0e1529');
@@ -677,7 +1108,6 @@ export class CanyonBackground {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle Milky Way diagonal dust veil
       ctx.save();
       ctx.translate(w * 0.5, h * 0.42);
       ctx.rotate(-0.48);
@@ -689,7 +1119,6 @@ export class CanyonBackground {
       ctx.fillRect(-w, -160, w * 2, 320);
       ctx.restore();
 
-      // Pinpoint crisp starfield across 3 deliberate magnitudes
       for (let i = 0; i < 150; i++) {
         const sx = rand() * w;
         const sy = rand() * h * 0.84;
@@ -705,7 +1134,6 @@ export class CanyonBackground {
         ctx.fill();
       }
 
-      // Single crisp ringed planet silhouette in distant upper-left
       ctx.save();
       ctx.translate(w * 0.2, h * 0.25);
       const moonGrad = ctx.createLinearGradient(-28, -28, 28, 28);
@@ -725,12 +1153,10 @@ export class CanyonBackground {
       ctx.stroke();
       ctx.restore();
 
-      // Iconic curved Earth horizon limb at bottom with glowing cyan atmosphere rim!
       const earthCx = w * 0.5;
       const earthCy = h * 1.48;
       const earthR = h * 0.66;
 
-      // Outer atmospheric glow halo
       const atmo = ctx.createRadialGradient(
         earthCx,
         earthCy,
@@ -747,7 +1173,6 @@ export class CanyonBackground {
       ctx.arc(earthCx, earthCy, earthR + 75, Math.PI, Math.PI * 2);
       ctx.fill();
 
-      // Earth dark sphere body
       const planet = ctx.createRadialGradient(
         earthCx,
         earthCy - earthR * 0.9,
@@ -764,7 +1189,6 @@ export class CanyonBackground {
       ctx.arc(earthCx, earthCy, earthR, Math.PI, Math.PI * 2);
       ctx.fill();
 
-      // Razor-crisp bright cyan horizon limb line
       ctx.strokeStyle = 'rgba(196, 240, 255, 0.85)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -774,7 +1198,6 @@ export class CanyonBackground {
   }
 
   private initParticles(): void {
-    // Restrained, purposeful count (16 motes instead of 38 cluttered dots)
     for (let i = 0; i < 16; i++) {
       this.motes.push({
         x: (Math.random() - 0.5) * WORLD.WIDTH * 1.05,
@@ -802,6 +1225,12 @@ export class CanyonBackground {
       { x: 350, y: 665, dir: -1, speed: 22, scale: 1.35, phase: 2.3 },
       { x: 185, y: 745, dir: 1, speed: 15, scale: 1.48, phase: 4.1 },
     );
+
+    // 2 cruising shark dorsal fins cutting across the ocean swells
+    this.sharkFins.push(
+      { x: 80, y: 515, dir: 1, speed: 26, scale: 0.92, phase: 0.6 },
+      { x: 365, y: 695, dir: -1, speed: 32, scale: 1.2, phase: 3.1 },
+    );
   }
 
   public getBiomeBlend(distanceM: number): {
@@ -825,7 +1254,7 @@ export class CanyonBackground {
         return { primary: prev.id, secondary: stage.id, blendT: smooth };
       }
     }
-    return { primary: 'DIRT', secondary: null, blendT: 0 };
+    return { primary: 'FOREST', secondary: null, blendT: 0 };
   }
 
   public getBiomeWeight(distanceM: number, id: BiomeId): number {
@@ -843,6 +1272,7 @@ export class CanyonBackground {
     const windVx = balance.windForce * 160;
     const lavaWeight = this.getBiomeWeight(balance.distanceM, 'LAVA');
     const spaceWeight = this.getBiomeWeight(balance.distanceM, 'SPACE');
+    const oceanWeight = this.getBiomeWeight(balance.distanceM, 'OCEAN');
 
     for (const m of this.motes) {
       const radialSpeed = isPlaying ? (0.12 + spaceWeight * 0.22) * walkSpeed * m.z : 0.012;
@@ -854,7 +1284,10 @@ export class CanyonBackground {
         const angle = Math.random() * Math.PI * 2;
         const dist = 24 + Math.random() * 130;
         m.x = Math.cos(angle) * dist;
-        m.y = lavaWeight > 0.35 ? WORLD.HEIGHT * 0.36 + Math.random() * 120 : Math.sin(angle) * dist;
+        m.y =
+          lavaWeight > 0.35
+            ? WORLD.HEIGHT * 0.36 + Math.random() * 120
+            : Math.sin(angle) * dist;
         m.z = 0.25 + Math.random() * 0.75;
       }
     }
@@ -887,6 +1320,14 @@ export class CanyonBackground {
         c.x += c.dir * c.speed * dt;
         if (c.dir > 0 && c.x > WORLD.WIDTH + 95) c.x = -95;
         if (c.dir < 0 && c.x < -95) c.x = WORLD.WIDTH + 95;
+      }
+    }
+
+    if (oceanWeight > 0.02) {
+      for (const s of this.sharkFins) {
+        s.x += s.dir * s.speed * dt;
+        if (s.dir > 0 && s.x > WORLD.WIDTH + 70) s.x = -70;
+        if (s.dir < 0 && s.x < -70) s.x = WORLD.WIDTH + 70;
       }
     }
 
@@ -946,50 +1387,61 @@ export class CanyonBackground {
 
   public drawAtmosphere(ctx: CanvasRenderingContext2D, balance: BalancePhysics): void {
     const d = balance.distanceM;
+    const forestW = this.getBiomeWeight(d, 'FOREST');
+    const crocW = this.getBiomeWeight(d, 'CROCODILE');
+    const desertW = this.getBiomeWeight(d, 'DESERT');
     const oceanW = this.getBiomeWeight(d, 'OCEAN');
     const lavaW = this.getBiomeWeight(d, 'LAVA');
-    const crocW = this.getBiomeWeight(d, 'CROCODILE');
     const spaceW = this.getBiomeWeight(d, 'SPACE');
+    const t = this.animTime;
 
     ctx.save();
 
-    // Ocean: subtle glinting horizon sparkles + 2 quiet distant birds
-    if (oceanW > 0.02) {
+    // 1. Forest: fluttering leaves, golden woodland pollen & 2 distant gliding birds
+    if (forestW > 0.02) {
       ctx.save();
-      ctx.globalAlpha = oceanW;
-      for (let i = 0; i < 8; i++) {
-        const sx = 125 + ((i * 37 + Math.sin(this.animTime + i) * 18) % 200);
-        const sy = 250 + i * 54;
-        const glint = Math.max(0, Math.sin(this.animTime * 3.6 + i * 1.9));
-        ctx.fillStyle = `rgba(255, 252, 236, ${(glint * 0.52).toFixed(3)})`;
-        ctx.fillRect(sx - 9, sy, 18, 1.8);
+      ctx.globalAlpha = forestW;
+      for (let i = 0; i < 12; i++) {
+        const seed = i * 73.1;
+        const px =
+          ((seed * 3.7 + t * (12 + (i % 4) * 5) + Math.sin(t * 1.4 + i) * 18) %
+            (WORLD.WIDTH + 40)) -
+          20;
+        const py = ((seed * 5.9 + t * (16 + (i % 3) * 8)) % (WORLD.HEIGHT + 40)) - 20;
+        if (i % 2 === 0) {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(t * 1.3 + i);
+          ctx.fillStyle =
+            i % 4 === 0 ? 'rgba(182, 224, 124, 0.62)' : 'rgba(104, 168, 92, 0.56)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 5.5, 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          const tw = 0.55 + 0.45 * Math.sin(t * 3 + i);
+          ctx.fillStyle = `rgba(255, 250, 214, ${(0.34 * tw).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(34, 64, 52, 0.52)';
+      ctx.lineWidth = 1.4;
       for (let i = 0; i < 2; i++) {
-        const gx = ((this.animTime * (18 + i * 6) + i * 210) % (WORLD.WIDTH + 50)) - 25;
-        const gy = 148 + i * 38 + Math.sin(this.animTime * 2.6 + i) * 5;
-        const wing = Math.sin(this.animTime * 6.2 + i * 2) * 3.2;
+        const bx = ((t * (16 + i * 5) + i * 190) % (WORLD.WIDTH + 50)) - 25;
+        const by = 135 + i * 44 + Math.sin(t * 2.2 + i) * 5;
+        const wing = Math.sin(t * 5.8 + i * 2) * 3;
         ctx.beginPath();
-        ctx.moveTo(gx - 7, gy + wing);
-        ctx.quadraticCurveTo(gx - 2.5, gy - 3, gx, gy);
-        ctx.quadraticCurveTo(gx + 2.5, gy - 3, gx + 7, gy + wing);
+        ctx.moveTo(bx - 6.5, by + wing);
+        ctx.quadraticCurveTo(bx - 2, by - 2.5, bx, by);
+        ctx.quadraticCurveTo(bx + 2, by - 2.5, bx + 6.5, by + wing);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // Lava: subtle pulsing magma glow from below
-    if (lavaW > 0.02) {
-      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 3.2);
-      const glow = ctx.createLinearGradient(0, WORLD.HEIGHT * 0.58, 0, WORLD.HEIGHT);
-      glow.addColorStop(0, 'rgba(255, 92, 18, 0)');
-      glow.addColorStop(1, `rgba(255, 118, 22, ${(lavaW * (0.16 + pulse * 0.1)).toFixed(3)})`);
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, WORLD.HEIGHT * 0.58, WORLD.WIDTH, WORLD.HEIGHT * 0.42);
-    }
-
-    // Crocodile Swamp: crisp gliding silhouettes & water rings
+    // 2. Crocodile Swamp: crisp gliding silhouettes & water rings
     if (crocW > 0.02) {
       ctx.save();
       ctx.globalAlpha = crocW;
@@ -999,7 +1451,169 @@ export class CanyonBackground {
       ctx.restore();
     }
 
-    // Space: rare slender shooting stars
+    // 3. Desert: sweeping visible sand-wind ribbons, drifting sand haze & blowing sand grains
+    if (desertW > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = desertW;
+      ctx.lineCap = 'round';
+      const sandDir = balance.windDir || 1;
+      for (let i = 0; i < 6; i++) {
+        const speed = 78 + (i % 3) * 28;
+        const baseY = 260 + i * 86;
+        const raw = ((t * speed + i * 130) % (WORLD.WIDTH + 260)) - 130;
+        const travel = sandDir > 0 ? raw : WORLD.WIDTH - raw;
+        const len = (110 + (i % 3) * 48) * sandDir;
+        const g = ctx.createLinearGradient(travel - len, baseY, travel, baseY + 12);
+        g.addColorStop(0, 'rgba(255, 232, 186, 0)');
+        g.addColorStop(0.5, 'rgba(255, 232, 186, 0.36)');
+        g.addColorStop(1, 'rgba(255, 232, 186, 0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2.4 + (i % 2) * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(travel - len, baseY + Math.sin(t * 2 + i) * 6);
+        ctx.quadraticCurveTo(
+          travel - len * 0.5,
+          baseY - 12 + Math.cos(t * 2.4 + i) * 8,
+          travel,
+          baseY + 8 + Math.sin(t * 1.8 + i) * 6,
+        );
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const rawX = ((t * (42 + i * 14) + i * 190) % (WORLD.WIDTH + 240)) - 120;
+        const sx = sandDir > 0 ? rawX : WORLD.WIDTH - rawX;
+        const sy = 450 + i * 115;
+        const sg = ctx.createRadialGradient(sx, sy, 8, sx, sy, 95);
+        sg.addColorStop(0, 'rgba(248, 212, 152, 0.22)');
+        sg.addColorStop(1, 'rgba(248, 212, 152, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 110, 26, -0.06 * sandDir, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < 24; i++) {
+        const spd = 115 + (i % 5) * 32;
+        const rawPx = ((i * 41 + t * spd) % (WORLD.WIDTH + 20)) - 10;
+        const px = sandDir > 0 ? rawPx : WORLD.WIDTH - rawPx;
+        const py = 180 + ((i * 59 + Math.sin(t * 2.5 + i) * 18) % 580);
+        ctx.fillStyle = `rgba(255, 238, 198, ${(0.28 + (i % 3) * 0.14).toFixed(2)})`;
+        ctx.fillRect(px, py, 3.2, 1.3);
+      }
+      ctx.restore();
+    }
+
+    // 4. Ocean: glinting horizon sparkles, seagulls, cruising shark fins & leaping dolphins
+    if (oceanW > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = oceanW;
+      for (let i = 0; i < 8; i++) {
+        const sx = 125 + ((i * 37 + Math.sin(t + i) * 18) % 200);
+        const sy = 250 + i * 54;
+        const glint = Math.max(0, Math.sin(t * 3.6 + i * 1.9));
+        ctx.fillStyle = `rgba(255, 252, 236, ${(glint * 0.52).toFixed(3)})`;
+        ctx.fillRect(sx - 9, sy, 18, 1.8);
+      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 2; i++) {
+        const gx = ((t * (18 + i * 6) + i * 210) % (WORLD.WIDTH + 50)) - 25;
+        const gy = 148 + i * 38 + Math.sin(t * 2.6 + i) * 5;
+        const wing = Math.sin(t * 6.2 + i * 2) * 3.2;
+        ctx.beginPath();
+        ctx.moveTo(gx - 7, gy + wing);
+        ctx.quadraticCurveTo(gx - 2.5, gy - 3, gx, gy);
+        ctx.quadraticCurveTo(gx + 2.5, gy - 3, gx + 7, gy + wing);
+        ctx.stroke();
+      }
+      for (const s of this.sharkFins) {
+        this.drawSharkFin(ctx, s);
+      }
+      this.drawDolphinLeap(ctx, 118, 435, 1, 0.92, 4.4, 0.4);
+      this.drawDolphinLeap(ctx, 342, 590, -1, 1.12, 5.2, 2.5);
+      ctx.restore();
+    }
+
+    // 6. Lava: horizontal flowing crimson-gold magma streams, popping blisters & glowing embers
+    if (lavaW > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = lavaW;
+      ctx.lineCap = 'round';
+
+      // Upper narrow horizontal lava stream glints
+      for (let i = 0; i < 3; i++) {
+        const y = 326 + i * 7;
+        const spd = 22 + i * 6;
+        const x = ((t * spd + i * 165) % (WORLD.WIDTH + 120)) - 60;
+        const len = 46 + i * 14;
+        const g = ctx.createLinearGradient(x - len, y, x, y);
+        g.addColorStop(0, 'rgba(255, 196, 88, 0)');
+        g.addColorStop(0.5, 'rgba(255, 196, 88, 0.62)');
+        g.addColorStop(1, 'rgba(255, 196, 88, 0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(x - len, y);
+        ctx.lineTo(x, y + Math.sin(x * 0.025) * 2);
+        ctx.stroke();
+      }
+
+      // Main wide horizontal red magma river flowing smoothly left -> right
+      for (let i = 0; i < 9; i++) {
+        const lane = i / 8;
+        const baseY = 474 + lane * 124;
+        const spd = 34 + (i % 3) * 14;
+        const x = ((t * spd + i * 108) % (WORLD.WIDTH + 180)) - 90;
+        const len = 68 + (i % 3) * 34;
+        const yWave = Math.sin(x * 0.016 + i) * 5;
+        const isHotCore = i >= 2 && i <= 6;
+        const g = ctx.createLinearGradient(x - len, baseY, x, baseY);
+        g.addColorStop(0, 'rgba(255, 224, 118, 0)');
+        g.addColorStop(0.5, isHotCore ? 'rgba(255, 228, 126, 0.72)' : 'rgba(255, 124, 36, 0.62)');
+        g.addColorStop(1, 'rgba(255, 224, 118, 0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = isHotCore ? 3.4 : 2.6;
+        ctx.beginPath();
+        ctx.moveTo(x - len, baseY + yWave);
+        ctx.quadraticCurveTo(x - len * 0.5, baseY - yWave * 0.6, x, baseY + yWave * 0.5);
+        ctx.stroke();
+      }
+
+      // Slow bubbling magma blisters popping inside the main horizontal red river
+      const bubbles: [number, number, number, number][] = [
+        [98, 524, 2.3, 0.2],
+        [268, 562, 2.8, 1.1],
+        [372, 512, 2.5, 1.9],
+        [164, 584, 3.0, 0.7],
+      ];
+      for (const [bx, by, per, off] of bubbles) {
+        const p = ((t + off) % per) / per;
+        if (p < 0.65) {
+          const k = p / 0.65;
+          const r = 4 + k * 14;
+          const a = Math.sin(k * Math.PI) * 0.75;
+          ctx.strokeStyle = `rgba(255, 232, 134, ${a.toFixed(3)})`;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(bx + k * 12, by, r, r * 0.4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Warm pulsing crimson glow radiating up from the horizontal lava river
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.8);
+      const glow = ctx.createLinearGradient(0, WORLD.HEIGHT * 0.48, 0, WORLD.HEIGHT * 0.86);
+      glow.addColorStop(0, 'rgba(220, 38, 14, 0)');
+      glow.addColorStop(0.55, `rgba(245, 58, 16, ${(0.14 + pulse * 0.08).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(220, 38, 14, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, WORLD.HEIGHT * 0.48, WORLD.WIDTH, WORLD.HEIGHT * 0.38);
+
+      ctx.restore();
+    }
+
+    // 7. Space: rare slender shooting stars
     if (spaceW > 0.05 && this.shootingStars.length > 0) {
       ctx.save();
       ctx.lineCap = 'round';
@@ -1020,13 +1634,15 @@ export class CanyonBackground {
     for (const m of this.motes) {
       const px = WORLD.CX + m.x;
       const py = WORLD.HEIGHT * 0.44 + m.y;
-      const twinkle = 0.65 + 0.35 * Math.sin(this.animTime * 4.0 + m.phase);
+      const twinkle = 0.65 + 0.35 * Math.sin(t * 4.0 + m.phase);
       let color: string;
 
       if (lavaW > 0.45) {
         color = `rgba(255, 198, 84, ${(m.alpha * 2.0 * twinkle).toFixed(3)})`;
       } else if (crocW > 0.45) {
         color = `rgba(210, 248, 128, ${(m.alpha * 1.75 * twinkle).toFixed(3)})`;
+      } else if (desertW > 0.45) {
+        color = `rgba(255, 232, 182, ${(m.alpha * 1.45 * twinkle).toFixed(3)})`;
       } else if (spaceW > 0.45) {
         color = `rgba(235, 244, 255, ${(m.alpha * 2.0 * twinkle).toFixed(3)})`;
       } else {
@@ -1055,7 +1671,9 @@ export class CanyonBackground {
         const a = s.alpha * alphaScale;
         ctx.strokeStyle = isGustActive
           ? `rgba(255, 246, 228, ${Math.min(0.55, a * 1.2).toFixed(3)})`
-          : `rgba(240, 248, 255, ${a.toFixed(3)})`;
+          : desertW > 0.45
+            ? `rgba(255, 232, 186, ${Math.min(0.45, a * 1.1).toFixed(3)})`
+            : `rgba(240, 248, 255, ${a.toFixed(3)})`;
         ctx.lineWidth = isGustActive ? 1.8 : 1.2;
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);
@@ -1110,6 +1728,133 @@ export class CanyonBackground {
     ctx.arc(23, -6.2, 2.0, 0, Math.PI * 2);
     ctx.arc(29.5, -5.4, 1.7, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
+  }
+
+  private drawDolphinLeap(
+    ctx: CanvasRenderingContext2D,
+    baseX: number,
+    baseY: number,
+    dir: -1 | 1,
+    scale: number,
+    period: number,
+    offset: number,
+  ): void {
+    const local = (this.animTime + offset) % period;
+    const leapDur = 1.65;
+    if (local > leapDur) return;
+    const p = local / leapDur;
+
+    const spanX = 94 * scale;
+    const jumpH = 44 * scale;
+    const x = baseX + dir * (p - 0.5) * spanX;
+    const y = baseY - Math.sin(p * Math.PI) * jumpH;
+    const dx = dir * spanX;
+    const dy = -Math.cos(p * Math.PI) * Math.PI * jumpH;
+    const angle = Math.atan2(dy, dx);
+
+    // Clip above waterline so dolphin cleanly emerges & dives into wave
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, WORLD.WIDTH, baseY + 6 * scale);
+    ctx.clip();
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, dir > 0 ? scale : -scale);
+
+    ctx.fillStyle = 'rgba(22, 66, 98, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(24, 1);
+    ctx.quadraticCurveTo(16, -6, 2, -8);
+    ctx.quadraticCurveTo(-4, -15, -10, -14);
+    ctx.quadraticCurveTo(-8, -7, -14, -5);
+    ctx.quadraticCurveTo(-24, -2, -32, 3);
+    ctx.lineTo(-40, -3);
+    ctx.lineTo(-35, 4);
+    ctx.lineTo(-39, 10);
+    ctx.quadraticCurveTo(-24, 8, -8, 5);
+    ctx.quadraticCurveTo(8, 6, 24, 1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(186, 232, 250, 0.52)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(18, -1);
+    ctx.quadraticCurveTo(4, -6, -12, -3);
+    ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+
+    const drawSplash = (sx: number, sp: number) => {
+      if (sp < 0 || sp > 0.45) return;
+      const k = sp / 0.45;
+      ctx.save();
+      ctx.strokeStyle = `rgba(232, 248, 255, ${((1 - k) * 0.72).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(sx, baseY + 3, (8 + k * 24) * scale, (3 + k * 6) * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(236, 250, 255, ${((1 - k) * 0.8).toFixed(3)})`;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(
+          sx + side * (6 + k * 14) * scale,
+          baseY - Math.sin(k * Math.PI) * 14 * scale,
+          1.8 * scale,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    drawSplash(baseX - dir * spanX * 0.5, p);
+    drawSplash(baseX + dir * spanX * 0.5, p - 0.85);
+  }
+
+  private drawSharkFin(ctx: CanvasRenderingContext2D, s: SharkFin): void {
+    const sy = s.y + Math.sin(this.animTime * 2.1 + s.phase) * 2.5;
+    ctx.save();
+    ctx.translate(s.x, sy);
+    ctx.scale(s.dir * s.scale, s.scale);
+
+    // Crisp V-shaped white wake trailing behind fin
+    ctx.strokeStyle = 'rgba(222, 246, 255, 0.48)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(14, 2);
+    ctx.quadraticCurveTo(-14, -4, -46, -9);
+    ctx.moveTo(14, 2);
+    ctx.quadraticCurveTo(-14, 8, -48, 13);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(222, 246, 255, 0.24)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(-22, 0, -56, 3);
+    ctx.stroke();
+
+    // Sleek curved shark dorsal fin silhouette sweeping back from leading edge
+    ctx.fillStyle = 'rgba(15, 42, 62, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(14, 2);
+    ctx.quadraticCurveTo(6, -15, -6, -22);
+    ctx.quadraticCurveTo(-4, -9, -12, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(152, 208, 232, 0.48)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(12, 1);
+    ctx.quadraticCurveTo(5, -14, -6, -21);
+    ctx.stroke();
 
     ctx.restore();
   }

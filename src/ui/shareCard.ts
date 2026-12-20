@@ -227,7 +227,7 @@ export function buildShareText(result: RunResult): string {
     `🪭 외줄타기 기록: ${result.distanceM.toFixed(1)}m (${result.steps}걸음)`,
     `도달: ${biome.label} · [${rank.title}]`,
     bar,
-    '흙절벽에서 우주까지, 덜그럭 스틱맨으로 어디까지 갈 수 있을까?',
+    '울창한 숲에서 우주까지, 덜그럭 스틱맨으로 어디까지 갈 수 있을까?',
     '#외줄타기',
   ];
   return lines.join('\n');

@@ -48,7 +48,14 @@ export const BALANCE = {
   RESTART_GUARD_MS: 260,
 } as const;
 
-export type BiomeId = 'DIRT' | 'CITY' | 'OCEAN' | 'LAVA' | 'CROCODILE' | 'SPACE';
+export type BiomeId =
+  | 'FOREST'
+  | 'CROCODILE'
+  | 'DESERT'
+  | 'OCEAN'
+  | 'CITY'
+  | 'LAVA'
+  | 'SPACE';
 
 export interface BiomeThreshold {
   id: BiomeId;
@@ -57,11 +64,12 @@ export interface BiomeThreshold {
 }
 
 export const BIOME_STAGES: readonly BiomeThreshold[] = [
-  { id: 'DIRT', startM: 0, label: '흙절벽 협곡' },
-  { id: 'CITY', startM: 15, label: '아찔한 빌딩숲' },
-  { id: 'OCEAN', startM: 30, label: '망망대해 바다' },
-  { id: 'LAVA', startM: 50, label: '용암 흐르는 계곡' },
-  { id: 'CROCODILE', startM: 70, label: '악어 떼 늪지대' },
+  { id: 'FOREST', startM: 0, label: '울창한 숲' },
+  { id: 'CROCODILE', startM: 15, label: '악어 떼 늪지대' },
+  { id: 'DESERT', startM: 30, label: '모래바람 사막' },
+  { id: 'OCEAN', startM: 45, label: '망망대해 바다' },
+  { id: 'CITY', startM: 60, label: '아찔한 빌딩숲' },
+  { id: 'LAVA', startM: 75, label: '붉은 용암 협곡' },
   { id: 'SPACE', startM: 95, label: '은하수 우주 외줄' },
 ] as const;
 
@@ -97,12 +105,12 @@ function lerp(a: number, b: number, t: number): number {
 export function getDifficulty(distanceM: number): DifficultyProfile {
   const d = Math.max(0, distanceM);
 
-  // Stage 1: 0 ~ 15m (흙절벽 협곡)
+  // Stage 1: 0 ~ 15m (울창한 숲)
   if (d < 15) {
     const t = d / 15;
     return {
-      zoneName: '흙절벽 협곡',
-      biomeId: 'DIRT',
+      zoneName: '울창한 숲',
+      biomeId: 'FOREST',
       gravityMult: lerp(0.98, 1.12, t),
       ropeK: lerp(92, 68, t),
       ropeC: lerp(8.2, 6.4, t),
@@ -116,94 +124,113 @@ export function getDifficulty(distanceM: number): DifficultyProfile {
     };
   }
 
-  // Stage 2: 15 ~ 30m (빌딩숲)
+  // Stage 2: 15 ~ 30m (악어 떼 늪지대)
   if (d < 30) {
     const t = (d - 15) / 15;
     return {
-      zoneName: '아찔한 빌딩숲',
-      biomeId: 'CITY',
-      gravityMult: lerp(1.12, 1.26, t),
-      ropeK: lerp(68, 48, t),
-      ropeC: lerp(6.4, 4.7, t),
-      ropeLoad: lerp(240, 345, t),
-      ropeFeedback: lerp(0.0024, 0.0038, t),
-      stepKick: lerp(0.19, 0.24, t),
-      windBase: lerp(0.18, 0.42, t), // Building draft wind!
+      zoneName: '악어 떼 늪지대',
+      biomeId: 'CROCODILE',
+      gravityMult: lerp(1.12, 1.25, t),
+      ropeK: lerp(68, 52, t),
+      ropeC: lerp(6.4, 5.0, t),
+      ropeLoad: lerp(240, 325, t),
+      ropeFeedback: lerp(0.0024, 0.0034, t),
+      stepKick: lerp(0.19, 0.23, t),
+      windBase: lerp(0.16, 0.38, t),
       gustEnabled: false,
       crossGust: false,
       tremorStrength: 0,
     };
   }
 
-  // Stage 3: 30 ~ 50m (바다)
-  if (d < 50) {
-    const t = (d - 30) / 20;
+  // Stage 3: 30 ~ 45m (모래바람 사막)
+  if (d < 45) {
+    const t = (d - 30) / 15;
+    return {
+      zoneName: '모래바람 사막',
+      biomeId: 'DESERT',
+      gravityMult: lerp(1.25, 1.38, t),
+      ropeK: lerp(52, 42, t),
+      ropeC: lerp(5.0, 4.1, t),
+      ropeLoad: lerp(325, 395, t),
+      ropeFeedback: lerp(0.0034, 0.0042, t),
+      stepKick: lerp(0.23, 0.27, t),
+      windBase: lerp(0.38, 0.62, t), // Desert sand wind
+      gustEnabled: false,
+      crossGust: false,
+      tremorStrength: 0,
+    };
+  }
+
+  // Stage 4: 45 ~ 60m (망망대해 바다)
+  if (d < 60) {
+    const t = (d - 45) / 15;
     return {
       zoneName: '망망대해 바다',
       biomeId: 'OCEAN',
-      gravityMult: lerp(1.26, 1.4, t),
-      ropeK: lerp(48, 38, t),
-      ropeC: lerp(4.7, 3.8, t),
-      ropeLoad: lerp(345, 425, t),
-      ropeFeedback: lerp(0.0038, 0.0046, t),
-      stepKick: lerp(0.24, 0.28, t),
-      windBase: lerp(0.42, 0.74, t), // Sea breeze
-      gustEnabled: false,
+      gravityMult: lerp(1.38, 1.5, t),
+      ropeK: lerp(42, 36, t),
+      ropeC: lerp(4.1, 3.6, t),
+      ropeLoad: lerp(395, 450, t),
+      ropeFeedback: lerp(0.0042, 0.0049, t),
+      stepKick: lerp(0.27, 0.3, t),
+      windBase: lerp(0.62, 0.78, t), // Sea breeze & gusts
+      gustEnabled: true,
       crossGust: false,
-      tremorStrength: 0,
+      tremorStrength: lerp(0, 8, t),
     };
   }
 
-  // Stage 4: 50 ~ 70m (용암 계곡)
-  if (d < 70) {
-    const t = (d - 50) / 20;
+  // Stage 5: 60 ~ 75m (아찔한 빌딩숲)
+  if (d < 75) {
+    const t = (d - 60) / 15;
     return {
-      zoneName: '용암 흐르는 계곡',
-      biomeId: 'LAVA',
-      gravityMult: lerp(1.4, 1.54, t),
-      ropeK: lerp(38, 33, t),
-      ropeC: lerp(3.8, 3.3, t),
-      ropeLoad: lerp(425, 485, t),
-      ropeFeedback: lerp(0.0046, 0.0053, t),
-      stepKick: lerp(0.28, 0.31, t),
-      windBase: lerp(0.74, 0.88, t),
-      gustEnabled: true, // Hot thermal gusts!
+      zoneName: '아찔한 빌딩숲',
+      biomeId: 'CITY',
+      gravityMult: lerp(1.5, 1.62, t),
+      ropeK: lerp(36, 32, t),
+      ropeC: lerp(3.6, 3.2, t),
+      ropeLoad: lerp(450, 495, t),
+      ropeFeedback: lerp(0.0049, 0.0054, t),
+      stepKick: lerp(0.3, 0.32, t),
+      windBase: lerp(0.78, 0.92, t), // Building canyon wind
+      gustEnabled: true,
       crossGust: false,
-      tremorStrength: lerp(6, 16, t),
+      tremorStrength: lerp(8, 16, t),
     };
   }
 
-  // Stage 5: 70 ~ 95m (악어숲)
+  // Stage 6: 75 ~ 95m (붉은 용암 협곡)
   if (d < 95) {
-    const t = (d - 70) / 25;
+    const t = (d - 75) / 20;
     return {
-      zoneName: '악어 떼 늪지대',
-      biomeId: 'CROCODILE',
-      gravityMult: lerp(1.54, 1.7, t),
-      ropeK: lerp(33, 29, t),
-      ropeC: lerp(3.3, 2.9, t),
-      ropeLoad: lerp(485, 535, t),
-      ropeFeedback: lerp(0.0053, 0.0058, t),
-      stepKick: lerp(0.31, 0.34, t),
-      windBase: lerp(0.88, 1.04, t),
+      zoneName: '붉은 용암 협곡',
+      biomeId: 'LAVA',
+      gravityMult: lerp(1.62, 1.74, t),
+      ropeK: lerp(32, 29, t),
+      ropeC: lerp(3.2, 2.9, t),
+      ropeLoad: lerp(495, 535, t),
+      ropeFeedback: lerp(0.0054, 0.0058, t),
+      stepKick: lerp(0.32, 0.34, t),
+      windBase: lerp(0.92, 1.06, t), // Volcanic thermal cross-gusts
       gustEnabled: true,
       crossGust: true,
       tremorStrength: lerp(16, 24, t),
     };
   }
 
-  // Stage 6: 95m+ (우주)
+  // Stage 7: 95m+ (우주)
   const t = Math.min(1, (d - 95) / 60);
   return {
     zoneName: '은하수 우주 외줄',
     biomeId: 'SPACE',
-    gravityMult: lerp(1.7, 1.92, t),
+    gravityMult: lerp(1.74, 1.92, t),
     ropeK: lerp(29, 25, t),
     ropeC: lerp(2.9, 2.5, t),
     ropeLoad: lerp(535, 580, t),
     ropeFeedback: lerp(0.0058, 0.0064, t),
     stepKick: lerp(0.34, 0.38, t),
-    windBase: lerp(1.04, 1.22, t), // Solar wind!
+    windBase: lerp(1.06, 1.22, t), // Solar wind!
     gustEnabled: true,
     crossGust: true,
     tremorStrength: lerp(24, 34, t),
@@ -220,43 +247,50 @@ export function getRankInfo(distanceM: number): RankInfo {
   if (distanceM < 2.0) {
     return {
       title: '출발선 다이빙 선수',
-      comment: '첫 발 떼자마자 흙절벽 바람과 하나가 되었습니다.',
+      comment: '첫 발 떼자마자 숲바람과 하나가 되었습니다.',
       tag: '출발하자마자 덜그럭!',
     };
   }
   if (distanceM < 15.0) {
     return {
-      title: '흙절벽 연습생',
-      comment: '부채를 더 힘차게 털어 빌딩숲까지 가보세요!',
-      tag: '흙먼지 속으로 덜그럭!',
+      title: '울창한 숲 연습생',
+      comment: '부채를 더 힘차게 털어 악어 늪지대까지 가보세요!',
+      tag: '나뭇잎 속으로 덜그럭!',
     };
   }
   if (distanceM < 30.0) {
+    return {
+      title: '악어숲 간 큰 곡예사',
+      comment: '배고픈 악어 떼 위를 부채 하나로 건넜습니다!',
+      tag: '악어 밥 될 뻔!',
+    };
+  }
+  if (distanceM < 45.0) {
+    return {
+      title: '사막의 모래바람 줄꾼',
+      comment: '피라미드 너머 거센 모래바람을 뚫고 걸었습니다!',
+      tag: '모래 언덕으로 추락!',
+    };
+  }
+  if (distanceM < 60.0) {
+    return {
+      title: '바다 위 파도타기꾼',
+      comment: '돌고래와 상어가 지켜보는 바다도 버텨냈습니다.',
+      tag: '시원하게 입수!',
+    };
+  }
+  if (distanceM < 75.0) {
     return {
       title: '빌딩숲 옥상 줄꾼',
       comment: '마천루 사이 칼바람을 뚫고 걸었습니다!',
       tag: '빌딩 사이로 추락!',
     };
   }
-  if (distanceM < 50.0) {
-    return {
-      title: '바다 위 파도타기꾼',
-      comment: '망망대해 바닷바람도 부채질로 버텨냈습니다.',
-      tag: '시원하게 입수!',
-    };
-  }
-  if (distanceM < 70.0) {
-    return {
-      title: '용암 협곡 불사조',
-      comment: '펄펄 끓는 용암 위에서도 관절이 멈추지 않네요!',
-      tag: '앗 뜨거! 덜그럭!',
-    };
-  }
   if (distanceM < 95.0) {
     return {
-      title: '악어숲 간 큰 곡예사',
-      comment: '배고픈 악어 떼 위를 부채 하나로 건넜습니다!',
-      tag: '악어 밥 될 뻔!',
+      title: '용암 협곡 불사조',
+      comment: '펄펄 끓는 붉은 용암 강 위에서도 관절이 멈추지 않네요!',
+      tag: '앗 뜨거! 덜그럭!',
     };
   }
   return {

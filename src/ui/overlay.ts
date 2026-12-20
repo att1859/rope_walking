@@ -113,7 +113,7 @@ export class GameOverlay {
     this.hudNewBest.classList.add('hidden');
     this.hudDistance.textContent = '0.0m';
     this.hudSteps.textContent = '0걸음';
-    this.hudZone.textContent = '흙절벽 협곡';
+    this.hudZone.textContent = '울창한 숲';
     this.hudWind.classList.add('hidden');
 
     if (!this.readyOverlay.classList.contains('hidden')) {
@@ -148,10 +148,12 @@ export class GameOverlay {
         this.hudWindLabel.textContent = '강한 돌풍';
       } else {
         const biomeWind: Record<string, string> = {
-          CITY: '빌딩풍',
-          OCEAN: '바닷바람',
-          LAVA: '화산 열풍',
+          FOREST: '숲바람',
           CROCODILE: '늪지 바람',
+          DESERT: '모래바람',
+          OCEAN: '바닷바람',
+          CITY: '빌딩풍',
+          LAVA: '화산 열풍',
           SPACE: '태양풍',
         };
         this.hudWindLabel.textContent = biomeWind[balance.difficulty.biomeId] ?? '산바람';
